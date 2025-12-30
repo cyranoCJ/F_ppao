@@ -1,0 +1,1123 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>คำนวณภาษีน้ำมัน อบจ.พิษณุโลก</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- html2pdf.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Chart.js Library for Dashboard -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* Custom font for Thai government document style */
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f0f4f8; 
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        /* Watermark Pattern Style */
+        .watermark-pattern {
+            background-color: white;
+            /* SVG Data URI for tiled watermark "อบจ.พิษณุโลก" rotated -45 deg */
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Ctext x='100' y='100' fill='%23f3f4f6' transform='rotate(-45 100 100)' font-family='Sarabun, sans-serif' font-size='20' font-weight='bold' text-anchor='middle' dominant-baseline='central'%3Eอบจ.พิษณุโลก%3C/text%3E%3C/svg%3E");
+            background-repeat: repeat;
+        }
+        
+        /* Print Styles - Adjusted for 100% Fit to A4 with specific margins */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0; /* Zero margins to control layout fully via CSS padding */
+            }
+            body { 
+                background-color: white;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                margin: 0;
+                padding: 0;
+                font-family: 'Sarabun', sans-serif; /* Ensure font is Sarabun for print */
+            }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            
+            /* Main container reset for print */
+            .container { 
+                box-shadow: none !important; 
+                max-width: none !important; 
+                width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+            }
+
+            /* Report View - Ensure 100% width and correct scaling if needed */
+            #report-view { 
+                display: block !important;
+                width: 100% !important;
+                margin: 0 auto;
+            }
+            
+            #main-form, #admin-view, #login-modal, #detail-modal, #change-password-modal { display: none !important; }
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 min-h-screen flex items-center justify-center relative">
+
+<div class="container w-full max-w-4xl bg-white p-6 sm:p-8 rounded-xl shadow-2xl relative">
+    
+    <!-- ========================================== -->
+    <!-- 1️⃣ MAIN FORM SECTION (หน้ากรอกข้อมูล) -->
+    <!-- ========================================== -->
+    <div id="main-form">
+        <!-- Admin Button (Top Left) -->
+        <button onclick="showLoginModal()" class="absolute top-4 left-4 text-gray-400 hover:text-gray-600 transition" title="สำหรับเจ้าหน้าที่">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+        </button>
+
+        <header class="text-center mb-6 relative">
+            <h1 class="text-3xl font-bold text-emerald-700 font-sarabun">
+                🧮 โปรแกรมคำนวณภาษีน้ำมัน อบจ.พิษณุโลก ⛽
+            </h1>
+            <!-- Tracking ID Display (Small) -->
+            <div class="absolute top-0 right-0 hidden sm:block">
+                <span class="text-xs text-gray-400 font-sarabun">Ref: <span id="display-tracking-id-small">...</span></span>
+            </div>
+        </header>
+
+        <!-- Action Bar: Clear Form -->
+        <div class="flex justify-end mb-4">
+            <button onclick="resetForm()" class="text-sm text-gray-500 hover:text-red-600 flex items-center border px-3 py-1 rounded hover:bg-gray-50 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                ล้างข้อมูล / รายการใหม่
+            </button>
+        </div>
+
+        <!-- Tax Rate Information -->
+        <div class="bg-blue-50 p-4 rounded-lg border border-blue-200 mb-6 shadow-inner flex justify-between items-center">
+            <div>
+                <p class="text-sm font-semibold text-blue-800">อัตราภาษีน้ำมัน</p>
+                <p class="text-2xl font-bold text-blue-600 mt-1">0.035 บาท / ลิตร</p>
+            </div>
+            <div class="text-right hidden sm:block">
+                <p id="deadline-info" class="text-xs text-blue-700 bg-white px-2 py-1 rounded border border-blue-100"></p>
+            </div>
+        </div>
+        
+        <p id="deadline-info-mobile" class="sm:hidden text-xs text-blue-700 text-center mb-4"></p>
+
+        <!-- Input Form -->
+        <div id="fuel-input-form" class="space-y-4">
+            
+            <!-- Operator Info -->
+            <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 mb-4 relative">
+                <h3 class="text-lg font-semibold text-gray-700 mb-3 border-b pb-2 flex items-center justify-between">
+                    <span>🏢 ข้อมูลผู้ประกอบการ</span>
+                    <button onclick="loadOperators()" class="text-xs text-blue-600 hover:text-blue-800 underline flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                        โหลดข้อมูล
+                    </button>
+                </h3>
+                
+                <!-- Loading Indicator -->
+                <div id="loading-indicator" class="hidden absolute top-0 right-0 m-4 text-xs text-gray-500 bg-white px-2 py-1 rounded shadow z-10">กำลังโหลด...</div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="operator_name" class="block text-sm font-medium text-gray-700 mb-1">ชื่อสถานประกอบการ</label>
+                        <input type="text" id="operator_name" list="operator_list" onchange="autoFillOperatorId()" oninput="clearResult()" placeholder="พิมพ์เพื่อค้นหา..." class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500">
+                        <datalist id="operator_list"></datalist>
+                    </div>
+                    <div>
+                        <label for="operator_id" class="block text-sm font-medium text-gray-700 mb-1">เลขทะเบียนผู้เสียภาษี</label>
+                        <input type="text" id="operator_id" placeholder="ระบุเลขทะเบียน..." class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Month/Year/Date -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700">รายงานภาษีประจำเดือน</label>
+                <div class="flex space-x-3">
+                    <select id="reporting_month" onchange="clearResult()" class="w-3/5 px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500">
+                        <option value="">-- เดือน --</option>
+                        <option value="1">มกราคม</option>
+                        <option value="2">กุมภาพันธ์</option>
+                        <option value="3">มีนาคม</option>
+                        <option value="4">เมษายน</option>
+                        <option value="5">พฤษภาคม</option>
+                        <option value="6">มิถุนายน</option>
+                        <option value="7">กรกฎาคม</option>
+                        <option value="8">สิงหาคม</option>
+                        <option value="9">กันยายน</option>
+                        <option value="10">ตุลาคม</option>
+                        <option value="11">พฤศจิกายน</option>
+                        <option value="12">ธันวาคม</option>
+                    </select>
+                     <select id="reporting_year_be" onchange="clearResult()" class="w-2/5 px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500 text-center">
+                        <option value="">-- พ.ศ. --</option>
+                     </select>
+                </div>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700">วันที่ยื่นรายงาน</label>
+                <input type="date" id="report_date" onchange="clearResult()" class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500">
+            </div>
+
+            <p class="font-semibold text-gray-700 pt-2 border-t mt-4">⛽ ป้อนปริมาณน้ำมัน (ลิตร)</p>
+            
+            <!-- Fuel Inputs -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="flex items-center space-x-2"><label class="w-1/3 text-sm">น้ำมันดีเซล:</label><input type="number" id="volume_diesel" placeholder="0.00" step="0.01" oninput="clearResult()" class="w-2/3 px-3 py-2 border rounded-lg"></div>
+                <div class="flex items-center space-x-2"><label class="w-1/3 text-sm">แก๊สโซฮอล์ 95:</label><input type="number" id="volume_g95" placeholder="0.00" step="0.01" oninput="clearResult()" class="w-2/3 px-3 py-2 border rounded-lg"></div>
+                <div class="flex items-center space-x-2"><label class="w-1/3 text-sm">E20:</label><input type="number" id="volume_e20" placeholder="0.00" step="0.01" oninput="clearResult()" class="w-2/3 px-3 py-2 border rounded-lg"></div>
+                <div class="flex items-center space-x-2"><label class="w-1/3 text-sm">แก๊สโซฮอล์ 91:</label><input type="number" id="volume_g91" placeholder="0.00" step="0.01" oninput="clearResult()" class="w-2/3 px-3 py-2 border rounded-lg"></div>
+                <div class="flex items-center space-x-2"><label class="w-1/3 text-sm">LPG:</label><input type="number" id="volume_lpg" placeholder="0.00" step="0.01" oninput="clearResult()" class="w-2/3 px-3 py-2 border rounded-lg"></div>
+                <div class="flex items-center space-x-2"><label class="w-1/3 text-sm">NGV:</label><input type="number" id="volume_ngv" placeholder="0.00" step="0.01" oninput="clearResult()" class="w-2/3 px-3 py-2 border rounded-lg"></div>
+            </div>
+            
+            <button onclick="calculateTax()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-lg shadow-md mt-4 transition transform hover:scale-[1.01]">
+                คำนวณและตรวจสอบสถานะ
+            </button>
+        </div>
+
+        <!-- Result Area -->
+        <div id="result-area" class="mt-8 pt-6 border-t border-gray-200 hidden">
+            <h3 class="text-xl font-semibold text-gray-800 mb-4">📊 ผลรวมการคำนวณ</h3>
+
+            <div id="date-status-card" class="mb-4 p-4 rounded-xl border-2">
+                <p class="text-sm font-medium">สถานะการยื่นรายงาน</p>
+                <p id="output-date-status" class="text-xl font-extrabold mt-1">...</p>
+            </div>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                <div class="bg-indigo-50 p-4 rounded-xl border-2 border-indigo-200">
+                    <p class="text-sm text-indigo-700">ปริมาณรวม (ลิตร)</p>
+                    <p id="output-total-volume" class="text-3xl font-extrabold text-indigo-900">0.00</p>
+                </div>
+                <div class="bg-red-100 p-4 rounded-xl border-2 border-red-300">
+                    <p class="text-sm text-red-700">ภาษีที่ต้องจ่าย (บาท)</p>
+                    <p id="output-tax" class="text-3xl font-extrabold text-red-600">0</p>
+                </div>
+            </div>
+            
+            <div id="output-tax-breakdown" class="hidden"></div>
+
+            <div id="penalty-area" class="mt-4 space-y-4 hidden">
+                <div class="grid grid-cols-2 gap-4">
+                     <div class="bg-yellow-50 p-3 rounded border border-yellow-300"><p class="text-xs text-yellow-700">ค่าปรับ</p><p id="output-fine" class="text-xl font-bold text-yellow-600">0.00</p></div>
+                     <div class="bg-blue-50 p-3 rounded border border-blue-300"><p class="text-xs text-blue-700">เงินเพิ่ม</p><p id="output-surcharge" class="text-xl font-bold text-blue-600">0.00</p></div>
+                </div>
+                <div class="p-4 rounded-xl border-2 border-red-500 bg-red-50">
+                    <p class="text-sm text-red-700 font-bold">ยอดชำระสุทธิ (รวมค่าปรับ)</p>
+                    <p id="output-total-payable" class="text-3xl font-extrabold text-red-800">0.00</p>
+                </div>
+            </div>
+
+            <div id="error-message" class="mt-4 text-red-600 bg-red-100 p-3 rounded-lg hidden text-center"></div>
+
+            <div class="mt-6 pt-4 border-t border-gray-200">
+                <button onclick="saveToGoogleSheet()" id="btn-save" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg shadow-md flex justify-center items-center space-x-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
+                    <span>บันทึกข้อมูลและออกรายงาน</span>
+                </button>
+                <div id="save-status" class="mt-2 text-center text-sm font-medium hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 2️⃣ REPORT VIEW SECTION (หน้าใบรายงาน - Compact Version) -->
+    <!-- ========================================== -->
+    <div id="report-view" class="hidden bg-white">
+        <!-- Action Buttons (Hidden on Print) -->
+        <div class="flex flex-wrap justify-between items-center mb-6 no-print border-b pb-4 gap-2">
+            <button onclick="backToForm()" class="text-gray-600 hover:text-gray-800 flex items-center px-3 py-2 rounded hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                กลับไปแก้ไข
+            </button>
+            <div class="flex space-x-2">
+                 <button onclick="resetForm()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 px-3 rounded flex items-center text-sm sm:text-base">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                    รายการใหม่
+                </button>
+                <button onclick="exportToPDF()" id="btn-pdf-export" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-3 rounded flex items-center text-sm sm:text-base shadow">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <span>PDF</span>
+                </button>
+                <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-3 rounded flex items-center text-sm sm:text-base shadow">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                    พิมพ์
+                </button>
+            </div>
+        </div>
+
+        <!-- Report Content (Ultra Compact Layout) -->
+        <!-- Reduced padding p-4, reduced margin inside -->
+        <!-- Padding top 5mm and Padding bottom 5mm -->
+        <div id="pdf-content" class="watermark-pattern border-2 border-gray-800 relative text-black text-xs mx-auto bg-white font-sarabun" style="width: 210mm; min-height: 250mm; padding-top: 5mm; padding-bottom: 5mm; padding-left: 10mm; padding-right: 10mm; transform: scale(0.95); transform-origin: top center;">
+            <!-- Header (Reduced margin mb-2 -> mb-1) -->
+            <div class="text-center mb-1 relative">
+                <h2 class="text-lg font-bold text-gray-900 pt-1 font-sarabun">แบบรายการภาษีบำรุงองค์การบริหารส่วนจังหวัด</h2>
+                <p class="text-sm font-medium font-sarabun">องค์การบริหารส่วนจังหวัดพิษณุโลก</p>
+                <div class="absolute top-0 right-0 text-[10px] text-right">
+                    <div class="border border-black px-1 py-0.5 mb-1 font-sarabun">แบบ อบจ. 01-4</div>
+                    <div class="text-gray-500 font-sarabun">Ref: <span id="rpt-tracking-id">...</span></div>
+                </div>
+            </div>
+
+            <!-- Top Section: Info (Compact: p-2 -> p-1, text-sm -> text-xs) -->
+            <div class="flex justify-between mb-1 border border-gray-400 p-2 bg-white/90 font-sarabun">
+                <div class="w-2/3 pr-2 border-r border-gray-300">
+                    <p class="mb-1 flex items-center"><span class="font-bold w-28 inline-block">ชื่อผู้ประกอบการ:</span> <span id="rpt-operator" class="border-b border-dotted border-gray-500 px-2 flex-grow inline-block"></span></p>
+                    <p class="mb-1 flex items-center"><span class="font-bold w-28 inline-block">เลขประจำตัวผู้เสียภาษี:</span> <span id="rpt-taxid" class="border-b border-dotted border-gray-500 px-2 flex-grow inline-block"></span></p>
+                    <p class="mb-0 flex items-center"><span class="font-bold w-28 inline-block">ประจำเดือน:</span> <span id="rpt-month" class="border-b border-dotted border-gray-500 px-2"></span> <span class="font-bold mx-1">พ.ศ.</span> <span id="rpt-year" class="border-b border-dotted border-gray-500 px-2"></span></p>
+                </div>
+                <div class="w-1/3 pl-2 flex flex-col justify-center text-[10px]">
+                    <p class="font-bold text-gray-700 mb-0.5">สำหรับเจ้าพนักงาน</p>
+                    <p class="mb-0.5">เลขรับที่: ...........................</p>
+                    <p class="mb-0.5">วันที่: ...............................</p>
+                    <p>ลงชื่อ: ...............................</p>
+                </div>
+            </div>
+
+            <!-- Table Section (Compact: p-1 -> p-0.5, font-size reduced) -->
+            <div class="mb-1 bg-white/90 font-sarabun">
+                <table class="w-full border-collapse border border-black text-xs">
+                    <thead>
+                        <tr class="bg-gray-100 text-center font-bold">
+                            <th class="border border-black p-0.5 w-8">ลำดับ</th>
+                            <th class="border border-black p-0.5">รายการน้ำมัน</th>
+                            <th class="border border-black p-0.5 w-24">ปริมาณ (ลิตร)</th>
+                            <th class="border border-black p-0.5 w-20">อัตราภาษี<br>(บาท/ลิตร)</th>
+                            <th class="border border-black p-0.5 w-24">จำนวนเงิน (บาท)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rpt-table-body">
+                        <!-- Rows generated via JS -->
+                    </tbody>
+                    <tfoot>
+                         <tr class="font-bold bg-gray-50">
+                            <td colspan="2" class="border border-black p-0.5 text-right">รวม</td>
+                            <td class="border border-black p-0.5 text-right" id="rpt-total-vol"></td>
+                            <td class="border border-black p-0.5 bg-gray-200"></td>
+                            <td class="border border-black p-0.5 text-right" id="rpt-total-tax"></td>
+                        </tr>
+                        <tr>
+                            <td colspan="5" class="border border-black p-1 bg-gray-50 text-[11px]">
+                                <div class="flex justify-between items-center">
+                                    <span>ตัวอักษร:</span>
+                                    <span id="rpt-total-text" class="font-bold italic text-blue-900 mx-2 border-b border-dotted border-gray-400 flex-grow text-center"></span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Footer: Signatures (Kept mb-16 for signature space, reduced surrounding margins) -->
+            <div class="mt-2 flex justify-between px-2 bg-white/90 py-1 font-sarabun">
+                <div class="text-center w-1/2 pr-4">
+                    <p class="mb-16">ข้าพเจ้าขอรับรองว่ารายการที่แสดงไว้ในแบบนี้<br>ถูกต้องและครบถ้วนตามความเป็นจริง</p>
+                    <div class="border-b border-black w-40 mx-auto mb-1"></div>
+                    <p>( ลงชื่อผู้ประกอบการ )</p>
+                    <p class="mt-1">วันที่ <span id="rpt-date-print" class="border-b border-dotted border-black px-2"></span></p>
+                </div>
+                <div class="text-center w-1/2 pl-4 border-l border-gray-300">
+                    <p class="mb-1 font-bold">ส่วนของเจ้าหน้าที่ตรวจสอบ</p>
+                    <div class="h-16 border border-gray-300 rounded bg-gray-50 flex items-center justify-center text-gray-400 mb-0">
+                        (พื้นที่สำหรับความเห็นเจ้าหน้าที่)
+                    </div>
+                </div>
+            </div>
+            
+             <!-- Penalty Info (Compact) -->
+             <div id="rpt-penalty-box" class="mt-1 border border-red-300 bg-red-50 p-1 text-[11px] hidden font-sarabun">
+                <p class="font-bold text-red-700 underline mb-0.5">หมายเหตุ: กรณีชำระล่าช้า</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <p>ค่าปรับ (2 เท่า): <span id="rpt-fine"></span> บาท</p>
+                    <p>เงินเพิ่ม (1.5% ต่อเดือน): <span id="rpt-surcharge"></span> บาท</p>
+                    <p class="col-span-2 font-bold border-t border-red-200 pt-0.5">รวมต้องชำระทั้งสิ้น: <span id="rpt-grand-total"></span> บาท</p>
+                </div>
+             </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 3️⃣ ADMIN SECTION (หน้าผู้ดูแลระบบ) -->
+    <!-- ========================================== -->
+    
+    <!-- Login Modal -->
+    <div id="login-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden z-50">
+        <div class="bg-white p-6 rounded-lg shadow-xl w-full max-w-sm relative">
+            <button onclick="closeLoginModal()" class="absolute top-2 right-2 text-gray-500 hover:text-red-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+            <h2 class="text-xl font-bold mb-4 text-center text-gray-800">🔒 เข้าสู่ระบบผู้ดูแล</h2>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700">รหัสผ่าน</label>
+                <input type="password" id="admin-password" class="w-full mt-1 p-2 border border-gray-300 rounded focus:ring-emerald-500 focus:border-emerald-500" placeholder="ระบุรหัสผ่าน...">
+            </div>
+            <button onclick="checkAdminPassword()" id="btn-login-submit" class="w-full bg-emerald-600 text-white p-2 rounded hover:bg-emerald-700 font-bold">เข้าสู่ระบบ</button>
+            <p id="login-error" class="text-red-500 text-xs mt-2 text-center hidden">รหัสผ่านไม่ถูกต้อง</p>
+        </div>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div id="change-password-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden z-50">
+        <div class="bg-white p-6 rounded-lg shadow-xl w-full max-w-sm relative">
+            <button onclick="closeChangePasswordModal()" class="absolute top-2 right-2 text-gray-500 hover:text-red-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+            <h2 class="text-xl font-bold mb-4 text-center text-gray-800">🔑 เปลี่ยนรหัสผ่าน</h2>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">รหัสผ่านเดิม</label>
+                    <input type="password" id="old-password" class="w-full mt-1 p-2 border border-gray-300 rounded focus:ring-emerald-500 focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">รหัสผ่านใหม่</label>
+                    <input type="password" id="new-password" class="w-full mt-1 p-2 border border-gray-300 rounded focus:ring-emerald-500 focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">ยืนยันรหัสผ่านใหม่</label>
+                    <input type="password" id="confirm-new-password" class="w-full mt-1 p-2 border border-gray-300 rounded focus:ring-emerald-500 focus:border-emerald-500">
+                </div>
+            </div>
+            <button onclick="changeAdminPassword()" id="btn-change-pwd" class="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 font-bold mt-4">บันทึก</button>
+            <p id="change-pwd-error" class="text-red-500 text-xs mt-2 text-center hidden"></p>
+        </div>
+    </div>
+
+    <!-- Transaction Detail Modal -->
+    <div id="detail-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden z-50">
+        <div class="bg-white p-6 rounded-lg shadow-xl w-full max-w-2xl relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeDetailModal()" class="absolute top-4 right-4 text-gray-500 hover:text-red-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+            
+            <h2 class="text-xl font-bold mb-4 text-gray-800 border-b pb-2">📄 รายละเอียดรายการ</h2>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4 text-sm">
+                <div><p class="text-gray-500">Ref ID:</p><p id="modal-ref" class="font-mono font-bold text-gray-800">...</p></div>
+                <div><p class="text-gray-500">วันที่ทำรายการ:</p><p id="modal-date" class="text-gray-800">...</p></div>
+                <div><p class="text-gray-500">ผู้ประกอบการ:</p><p id="modal-operator" class="font-semibold text-gray-800">...</p></div>
+                <div><p class="text-gray-500">เลขประจำตัวผู้เสียภาษี:</p><p id="modal-taxid" class="text-gray-800">...</p></div>
+                <div><p class="text-gray-500">ประจำเดือน:</p><p id="modal-period" class="text-gray-800">...</p></div>
+                <div><p class="text-gray-500">สถานะ:</p><span id="modal-status" class="px-2 py-1 rounded text-xs font-bold text-gray-800">...</span></div>
+            </div>
+
+            <div class="bg-blue-50 p-4 rounded-lg space-y-2 text-sm">
+                <div class="flex justify-between"><span>ปริมาณน้ำมันรวม (ลิตร):</span><span id="modal-vol" class="font-bold"></span></div>
+                <div class="flex justify-between"><span>ภาษีคำนวณ (บาท):</span><span id="modal-sum-tax" class="font-bold"></span></div>
+                <div class="flex justify-between text-yellow-700"><span>ค่าปรับ (ถ้ามี):</span><span id="modal-sum-fine"></span></div>
+                <div class="flex justify-between text-blue-700"><span>เงินเพิ่ม (ถ้ามี):</span><span id="modal-sum-surcharge"></span></div>
+                <div class="flex justify-between border-t border-blue-200 pt-2 text-lg font-bold text-blue-900">
+                    <span>ยอดชำระสุทธิ:</span><span id="modal-grand-total"></span>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end space-x-2">
+                <button onclick="closeDetailModal()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div id="admin-view" class="hidden">
+        <header class="flex justify-between items-center mb-6 pb-4 border-b">
+            <h1 class="text-2xl font-bold text-gray-800">🛡️ ระบบจัดการข้อมูลภาษี</h1>
+            <div class="flex items-center space-x-2">
+                 <span class="text-sm text-gray-500 hidden sm:inline">สถานะ: ผู้ดูแลระบบ</span>
+                 <button onclick="openChangePasswordModal()" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-800 px-3 py-1 rounded text-sm flex items-center shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>
+                    เปลี่ยนรหัส
+                 </button>
+                 <button onclick="logoutAdmin()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1 rounded text-sm shadow-sm">ออกจากระบบ</button>
+            </div>
+        </header>
+
+        <!-- Executive Dashboard Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="bg-gradient-to-r from-blue-500 to-blue-600 text-white p-4 rounded-lg shadow">
+                <h3 class="text-lg font-semibold opacity-80">ยอดภาษีรวมทั้งหมด</h3>
+                <p id="dash-total-tax" class="text-3xl font-bold mt-2">0.00</p>
+                <p class="text-xs mt-1 opacity-70">บาท</p>
+            </div>
+            <div class="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white p-4 rounded-lg shadow">
+                <h3 class="text-lg font-semibold opacity-80">ภาษีที่ชำระแล้ว</h3>
+                <p id="dash-paid-tax" class="text-3xl font-bold mt-2">0.00</p>
+                <p class="text-xs mt-1 opacity-70">บาท</p>
+            </div>
+            <div class="bg-gradient-to-r from-green-500 to-green-600 text-white p-4 rounded-lg shadow">
+                <h3 class="text-lg font-semibold opacity-80">จำนวนรายการอนุมัติ</h3>
+                <p id="dash-approved-count" class="text-3xl font-bold mt-2">0</p>
+                <p class="text-xs mt-1 opacity-70">รายการ</p>
+            </div>
+            <div class="bg-gradient-to-r from-purple-500 to-purple-600 text-white p-4 rounded-lg shadow">
+                <h3 class="text-lg font-semibold opacity-80">ผู้ประกอบการที่ยื่น</h3>
+                <p id="dash-operator-count" class="text-3xl font-bold mt-2">0</p>
+                <p class="text-xs mt-1 opacity-70">ราย</p>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="bg-white p-4 rounded-lg shadow border">
+                <h3 class="text-gray-700 font-bold mb-4">📈 สถิติการยื่นแบบรายเดือน</h3>
+                <canvas id="chartMonthly"></canvas>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow border">
+                <h3 class="text-gray-700 font-bold mb-4">🏢 สัดส่วนผู้ประกอบการ</h3>
+                <canvas id="chartOperators"></canvas>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row justify-between items-center mb-4 gap-2">
+            <h3 class="text-lg font-semibold">รายการข้อมูลย้อนหลัง</h3>
+            <div class="flex space-x-2">
+                <button onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-1 rounded flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    Export CSV (นำค่าสถานะออก)
+                </button>
+                <button onclick="loadAdminData()" class="text-blue-600 text-sm hover:underline flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    รีเฟรช
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto bg-white border rounded-lg shadow-sm">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-gray-50 text-gray-700 uppercase">
+                    <tr>
+                        <th class="px-4 py-3 border-b">วันที่/เวลา</th>
+                        <th class="px-4 py-3 border-b">Ref ID</th>
+                        <th class="px-4 py-3 border-b">ผู้ประกอบการ</th>
+                        <th class="px-4 py-3 border-b text-right">ยอดชำระ</th>
+                        <th class="px-4 py-3 border-b text-center">สถานะ</th>
+                        <th class="px-4 py-3 border-b text-center w-40">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-table-body">
+                    <!-- Data Rows -->
+                    <tr class="text-center text-gray-500 py-4"><td colspan="6">กำลังโหลดข้อมูล...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination Controls -->
+        <div class="flex justify-between items-center mt-4 text-sm text-gray-600">
+            <div>แสดง <span id="page-start">0</span> - <span id="page-end">0</span> จาก <span id="total-rows">0</span> รายการ</div>
+            <div class="flex space-x-2">
+                <button onclick="changePage(-1)" id="btn-prev" class="px-3 py-1 border rounded hover:bg-gray-100 disabled:opacity-50">ก่อนหน้า</button>
+                <button onclick="changePage(1)" id="btn-next" class="px-3 py-1 border rounded hover:bg-gray-100 disabled:opacity-50">ถัดไป</button>
+            </div>
+        </div>
+
+        <p class="text-xs text-gray-400 mt-4">* หมายเหตุ: ระบบเวลาแสดงผลตามเวลาประเทศไทย (GMT+7)</p>
+    </div>
+
+</div>
+
+<script>
+    // ⚠️⚠️ โปรดระบุ URL ของคุณเองที่นี่ ⚠️⚠️
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwpgG2pFtCUj-FuyHxwTCIfF6WdmASXJkjYZfJCkvVO2k19pV_ZLgpZA0p46d5Q26WW/exec";
+    
+    // Config
+    const LOCAL_OBA_TAX_RATE = 0.035; 
+    const DEADLINE_DAY = 20; 
+    const SURCHARGE_RATE = 0.015;
+    const FUEL_VOLUME_INPUT_IDS = ['volume_diesel', 'volume_g95', 'volume_e20', 'volume_g91', 'volume_lpg', 'volume_ngv'];
+    const FUEL_NAMES = {'volume_diesel': 'น้ำมันดีเซล', 'volume_g95': 'แก๊สโซฮอล์ 95', 'volume_e20': 'E20', 'volume_g91': 'แก๊สโซฮอล์ 91', 'volume_lpg': 'LPG', 'volume_ngv': 'NGV'};
+
+    let currentCalculationData = null;
+    let operatorsData = [];
+    let currentTrackingId = "";
+    
+    // Admin Data & Pagination State
+    let allAdminData = [];
+    let currentPage = 1;
+    const rowsPerPage = 10;
+    
+    // Charts Instances
+    let chartMonthlyInstance = null;
+    let chartOperatorInstance = null;
+
+    // Helper Functions
+    function formatCurrency(num) { if (typeof num !== 'number' || isNaN(num)) return '0.00'; return new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num); }
+    function formatInteger(num) { if (typeof num !== 'number' || isNaN(num)) return '0'; return new Intl.NumberFormat('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(num); }
+    function ThaiBahtText(num) {
+        num = parseFloat(num); if (isNaN(num)) return "ศูนย์บาทถ้วน";
+        const textNum = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
+        const textPlace = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"];
+        let bahtText = ""; const parts = num.toFixed(2).split('.'); const baht = parseInt(parts[0]); const satang = parseInt(parts[1]);
+        if (baht === 0 && satang === 0) return "ศูนย์บาทถ้วน";
+        function convert(n) {
+            let res = ""; let s = n.toString();
+            for (let i = 0; i < s.length; i++) {
+                let d = parseInt(s[i]); let place = s.length - i - 1;
+                if (d !== 0) {
+                    if (place === 1 && d === 1) res += ""; else if (place === 1 && d === 2) res += "ยี่"; else if (place === 0 && d === 1 && s.length > 1) res += "เอ็ด"; else res += textNum[d]; res += textPlace[place];
+                }
+            }
+            return res;
+        }
+        if (baht > 0) bahtText += convert(baht) + "บาท"; if (satang > 0) bahtText += convert(satang) + "สตางค์"; else bahtText += "ถ้วน"; return bahtText;
+    }
+
+    function generateTrackingId() {
+        const now = new Date();
+        const yyyy = now.getFullYear(); const mm = String(now.getMonth() + 1).padStart(2, '0'); const dd = String(now.getDate()).padStart(2, '0');
+        const randomStr = Math.random().toString(36).substring(2, 6).toUpperCase();
+        return `TX-${yyyy}${mm}${dd}-${randomStr}`;
+    }
+    function setNewTrackingId() { currentTrackingId = generateTrackingId(); document.getElementById('display-tracking-id-small').textContent = currentTrackingId; document.getElementById('rpt-tracking-id').textContent = currentTrackingId; }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const deadlineText = `* กำหนดชำระ: ภายในวันที่ ${DEADLINE_DAY} ของเดือนถัดไป`;
+        document.getElementById('deadline-info').textContent = deadlineText;
+        document.getElementById('deadline-info-mobile').textContent = deadlineText;
+
+        const today = new Date();
+        document.getElementById('report_date').value = today.toISOString().split('T')[0];
+        
+        const currentYearCE = today.getFullYear();
+        const currentYearBE = currentYearCE + 543;
+        const yearSelect = document.getElementById('reporting_year_be');
+        const startYear = currentYearBE - 5; const endYear = currentYearBE + 5;
+
+        yearSelect.innerHTML = '<option value="">-- พ.ศ. --</option>';
+        for (let year = startYear; year <= endYear; year++) {
+            const option = document.createElement('option'); option.value = year; option.textContent = year; if (year === currentYearBE) option.selected = true; yearSelect.appendChild(option);
+        }
+        
+        loadOperators();
+        setNewTrackingId();
+    });
+
+    // --- Admin & Security Functions (Corrected) ---
+    async function sha256(message) {
+        const msgBuffer = new TextEncoder().encode(message); const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer)); return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    function showLoginModal() { document.getElementById('login-modal').classList.remove('hidden'); document.getElementById('admin-password').value = ''; document.getElementById('login-error').classList.add('hidden'); }
+    function closeLoginModal() { document.getElementById('login-modal').classList.add('hidden'); }
+    
+    // --- Login Logic (Fix: Use 'follow' redirect and check JSON result) ---
+    async function checkAdminPassword() {
+        const input = document.getElementById('admin-password').value;
+        const btn = document.getElementById('btn-login-submit');
+        const err = document.getElementById('login-error');
+        
+        if(!input) return;
+        
+        btn.disabled = true;
+        btn.textContent = "กำลังตรวจสอบ...";
+        err.classList.add('hidden');
+
+        try {
+            const hash = await sha256(input);
+            const response = await fetch(GOOGLE_SCRIPT_URL, {
+                method: 'POST',
+                redirect: 'follow', // Important: Follow redirects from GAS
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Avoid preflight
+                body: JSON.stringify({ action: 'login', password_hash: hash })
+            });
+            
+            if (!response.ok) throw new Error("Network response was not ok");
+            
+            const result = await response.json();
+            
+            if (result.result === "success") {
+                closeLoginModal(); 
+                showAdminView(); 
+            } else {
+                throw new Error("รหัสผ่านไม่ถูกต้อง");
+            }
+            
+        } catch (e) {
+            console.error(e);
+            err.textContent = e.message || "เกิดข้อผิดพลาดในการเชื่อมต่อ";
+            err.classList.remove('hidden');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "เข้าสู่ระบบ";
+        }
+    }
+
+    // --- Change Password Functions (Fix: Use 'follow' redirect) ---
+    function openChangePasswordModal() {
+        document.getElementById('change-password-modal').classList.remove('hidden');
+        document.getElementById('old-password').value = '';
+        document.getElementById('new-password').value = '';
+        document.getElementById('confirm-new-password').value = '';
+        document.getElementById('change-pwd-error').classList.add('hidden');
+    }
+    
+    function closeChangePasswordModal() {
+        document.getElementById('change-password-modal').classList.add('hidden');
+    }
+
+    async function changeAdminPassword() {
+        const oldPwd = document.getElementById('old-password').value;
+        const newPwd = document.getElementById('new-password').value;
+        const confirmPwd = document.getElementById('confirm-new-password').value;
+        const btn = document.getElementById('btn-change-pwd');
+        const err = document.getElementById('change-pwd-error');
+
+        if (!oldPwd || !newPwd || !confirmPwd) {
+            err.textContent = "กรุณากรอกข้อมูลให้ครบถ้วน";
+            err.classList.remove('hidden'); return;
+        }
+        if (newPwd !== confirmPwd) {
+            err.textContent = "รหัสผ่านใหม่ไม่ตรงกัน";
+            err.classList.remove('hidden'); return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "กำลังบันทึก...";
+        err.classList.add('hidden');
+
+        try {
+            const oldHash = await sha256(oldPwd);
+            const newHash = await sha256(newPwd);
+
+            const response = await fetch(GOOGLE_SCRIPT_URL, {
+                method: 'POST',
+                redirect: 'follow',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    action: 'changePassword',
+                    old_hash: oldHash,
+                    new_hash: newHash
+                })
+            });
+            
+            const result = await response.json();
+
+            if (result.result === "success") {
+                alert("เปลี่ยนรหัสผ่านเรียบร้อยแล้ว (กรุณาล็อกอินใหม่ในครั้งถัดไป)");
+                closeChangePasswordModal();
+            } else {
+                throw new Error(result.message || "เกิดข้อผิดพลาด");
+            }
+
+        } catch (e) {
+            err.textContent = e.message;
+            err.classList.remove('hidden');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "บันทึก";
+        }
+    }
+
+    function showAdminView() { document.getElementById('main-form').classList.add('hidden'); document.getElementById('admin-view').classList.remove('hidden'); loadAdminData(); }
+    function logoutAdmin() { document.getElementById('admin-view').classList.add('hidden'); document.getElementById('main-form').classList.remove('hidden'); }
+
+    // --- Detail Modal Functions ---
+    function closeDetailModal() { document.getElementById('detail-modal').classList.add('hidden'); }
+    function viewDetail(ref) {
+        const item = allAdminData.find(i => i.ref === ref || i.tracking_id === ref);
+        if (!item) return;
+
+        document.getElementById('modal-ref').textContent = item.ref || item.tracking_id || '-';
+        document.getElementById('modal-date').textContent = item.displayDate || '-';
+        document.getElementById('modal-operator').textContent = item.operator || item.operator_name || '-';
+        document.getElementById('modal-taxid').textContent = item.operator_id || item.tax_id || '-';
+        document.getElementById('modal-period').textContent = (item.month && item.year) ? `${item.month}/${item.year}` : '-';
+        document.getElementById('modal-status').textContent = item.status;
+        
+        const statusEl = document.getElementById('modal-status');
+        statusEl.className = "px-2 py-1 rounded text-xs font-bold " + 
+            (item.status === 'ชำระเรียบร้อย' ? 'bg-green-100 text-green-700' : 
+            (item.status === 'ยกเลิก' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'));
+
+        document.getElementById('modal-vol').textContent = formatCurrency(item.total_volume || item.vol_total || 0);
+        document.getElementById('modal-sum-tax').textContent = formatCurrency(item.tax || 0);
+        document.getElementById('modal-sum-fine').textContent = formatCurrency(item.fine || 0);
+        document.getElementById('modal-sum-surcharge').textContent = formatCurrency(item.surcharge || 0);
+        document.getElementById('modal-grand-total').textContent = formatCurrency(item.total || item.total_payable || 0) + " บาท";
+
+        document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    // --- Data Loading & Dashboard ---
+    function loadAdminData() {
+        document.getElementById('admin-table-body').innerHTML = '<tr><td colspan="6" class="text-center py-4">กำลังโหลดข้อมูล...</td></tr>';
+
+        fetch(GOOGLE_SCRIPT_URL + '?action=getData', { method: 'GET', redirect: 'follow' })
+        .then(res => {
+            if(!res.ok) throw new Error("Connection failed");
+            const contentType = res.headers.get("content-type");
+            if (contentType && contentType.indexOf("application/json") === -1) throw new Error("HTML Received");
+            return res.json();
+        })
+        .then(data => {
+            // Process Data: Fix Date Timezone strictly here
+            allAdminData = data.map(row => {
+                let dateStr = "-";
+                if (row.date) {
+                    try {
+                        let d = new Date(row.date);
+                        if (!isNaN(d.getTime())) {
+                            dateStr = d.toLocaleDateString('th-TH', { 
+                                timeZone: 'Asia/Bangkok', 
+                                day: '2-digit', month: '2-digit', year: 'numeric', 
+                                hour: '2-digit', minute: '2-digit' 
+                            });
+                        } else {
+                            dateStr = row.date;
+                        }
+                    } catch (e) { dateStr = row.date || "-"; }
+                }
+                return { 
+                    ...row, 
+                    displayDate: dateStr,
+                    total_payable: parseFloat(row.total_payable || row.total || 0) 
+                };
+            });
+
+            if (allAdminData.length === 0) {
+                 allAdminData = [
+                    { 
+                        displayDate: '25/10/2568 10:30', ref: 'TX-20251025-AB12', operator: 'ตัวอย่าง: บจก. พลังงานไทย', total: 1540.00, status: 'กำลังดำเนินการ',
+                        operator_id: '1234567890123', month: 'ตุลาคม', year: '2568', total_volume: 44000, tax: 1540, fine: 0, surcharge: 0
+                    }
+                 ];
+                 alert("⚠️ ระบบกำลังแสดงข้อมูลจำลอง (Mock Data) เนื่องจากดึงข้อมูลจริงไม่ได้ หรือไม่มีข้อมูลในชีต");
+            }
+            
+            currentPage = 1;
+            renderAdminTable();
+            updateDashboard(allAdminData);
+        })
+        .catch(err => {
+            console.warn("Fetch failed:", err);
+            let msg = "เกิดข้อผิดพลาดในการดึงข้อมูล";
+            if (err.message.includes("HTML")) msg += " (สิทธิ์การเข้าถึง Script ไม่ถูกต้อง)";
+            // Fallback for demo if script not updated yet
+            const mockHash = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918"; 
+            alert(msg);
+        });
+    }
+
+    function renderAdminTable() {
+        const tbody = document.getElementById('admin-table-body');
+        tbody.innerHTML = '';
+        
+        const start = (currentPage - 1) * rowsPerPage;
+        const end = start + rowsPerPage;
+        const pageData = allAdminData.slice(start, end);
+
+        document.getElementById('page-start').textContent = allAdminData.length > 0 ? start + 1 : 0;
+        document.getElementById('page-end').textContent = Math.min(end, allAdminData.length);
+        document.getElementById('total-rows').textContent = allAdminData.length;
+        
+        document.getElementById('btn-prev').disabled = currentPage === 1;
+        document.getElementById('btn-next').disabled = end >= allAdminData.length;
+
+        if (pageData.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-gray-400">ไม่พบข้อมูล</td></tr>';
+            return;
+        }
+
+        pageData.forEach(row => {
+            let statusColor = 'text-gray-600';
+            if (row.status === 'ชำระเรียบร้อย') statusColor = 'text-green-600';
+            else if (row.status === 'กำลังดำเนินการ') statusColor = 'text-yellow-600';
+            else if (row.status === 'ยกเลิก') statusColor = 'text-red-600';
+            
+            const tr = document.createElement('tr');
+            tr.className = "border-b hover:bg-gray-50";
+            tr.innerHTML = `
+                <td class="px-4 py-3">${row.displayDate}</td>
+                <td class="px-4 py-3 font-mono text-xs">${row.ref || row.tracking_id || '-'}</td>
+                <td class="px-4 py-3 truncate max-w-[150px]" title="${row.operator || row.operator_name}">${row.operator || row.operator_name || '-'}</td>
+                <td class="px-4 py-3 text-right font-bold">${formatCurrency(row.total || row.total_payable || 0)}</td>
+                <td class="px-4 py-3 text-center font-bold ${statusColor} text-xs">${row.status || 'รอตรวจสอบ'}</td>
+                <td class="px-4 py-3 text-center space-x-1 flex justify-center items-center">
+                    <button class="p-1 bg-blue-100 text-blue-700 rounded hover:bg-blue-200" title="ดูรายละเอียด" onclick="viewDetail('${row.ref || row.tracking_id}')">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                    </button>
+                    <button class="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200" title="ชำระเรียบร้อย" onclick="updateStatus('${row.ref || row.tracking_id}', 'ชำระเรียบร้อย')"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg></button>
+                    <button class="p-1 bg-yellow-100 text-yellow-700 rounded hover:bg-yellow-200" title="กำลังดำเนินการ" onclick="updateStatus('${row.ref || row.tracking_id}', 'กำลังดำเนินการ')"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></button>
+                    <button class="p-1 bg-red-100 text-red-700 rounded hover:bg-red-200" title="ยกเลิก" onclick="updateStatus('${row.ref || row.tracking_id}', 'ยกเลิก')"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function changePage(direction) {
+        currentPage += direction;
+        renderAdminTable();
+    }
+
+    function updateDashboard(data) {
+        const totalTax = data.reduce((sum, row) => sum + parseFloat(row.total || row.total_payable || 0), 0);
+        const approvedCount = data.filter(r => r.status === 'ชำระเรียบร้อย').length;
+        const uniqueOperators = new Set(data.map(r => r.operator || r.operator_name)).size;
+        
+        // Calculate Total Paid Tax
+        const totalPaidTax = data
+            .filter(r => r.status === 'ชำระเรียบร้อย')
+            .reduce((sum, row) => sum + parseFloat(row.total || row.total_payable || 0), 0);
+
+        document.getElementById('dash-total-tax').textContent = formatCurrency(totalTax);
+        document.getElementById('dash-approved-count').textContent = approvedCount;
+        document.getElementById('dash-operator-count').textContent = uniqueOperators;
+        document.getElementById('dash-paid-tax').textContent = formatCurrency(totalPaidTax);
+
+        const opCounts = {};
+        data.forEach(r => {
+            const op = r.operator || r.operator_name || 'อื่นๆ';
+            opCounts[op] = (opCounts[op] || 0) + 1;
+        });
+        
+        const statusCounts = { 'ชำระเรียบร้อย': 0, 'กำลังดำเนินการ': 0, 'ยกเลิก': 0, 'รอตรวจสอบ': 0 };
+        data.forEach(r => {
+            const s = r.status || 'รอตรวจสอบ';
+            if(statusCounts[s] !== undefined) statusCounts[s]++;
+        });
+
+        if(chartMonthlyInstance) chartMonthlyInstance.destroy();
+        if(chartOperatorInstance) chartOperatorInstance.destroy();
+
+        const ctxOp = document.getElementById('chartOperators').getContext('2d');
+        chartOperatorInstance = new Chart(ctxOp, {
+            type: 'doughnut',
+            data: {
+                labels: Object.keys(opCounts),
+                datasets: [{
+                    data: Object.values(opCounts),
+                    backgroundColor: ['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#6366F1'],
+                }]
+            }
+        });
+
+        const ctxMonth = document.getElementById('chartMonthly').getContext('2d');
+        chartMonthlyInstance = new Chart(ctxMonth, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(statusCounts),
+                datasets: [{
+                    label: 'จำนวนรายการตามสถานะ',
+                    data: Object.values(statusCounts),
+                    backgroundColor: ['#10B981', '#F59E0B', '#EF4444', '#9CA3AF'],
+                    borderRadius: 5
+                }]
+            },
+            options: { scales: { y: { beginAtZero: true } } }
+        });
+    }
+
+    function updateStatus(ref, newStatus) {
+        if(confirm(`ยืนยันเปลี่ยนสถานะรายการ ${ref} เป็น "${newStatus}" ?`)) {
+            // Find item in local data first for optimistic UI update
+            const itemIndex = allAdminData.findIndex(i => i.ref === ref || i.tracking_id === ref);
+            if (itemIndex > -1) {
+                // Store old status in case rollback is needed
+                const oldStatus = allAdminData[itemIndex].status;
+                
+                // Optimistic Update: Update UI immediately
+                allAdminData[itemIndex].status = newStatus;
+                renderAdminTable();
+                updateDashboard(allAdminData);
+
+                // Send request to Google Apps Script
+                fetch(GOOGLE_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'updateStatus',
+                        tracking_id: ref,
+                        status: newStatus
+                    })
+                }).then(() => {
+                    console.log("Status update sent to server");
+                    // Note: 'no-cors' mode returns an opaque response, so we can't check success status directly here.
+                    // We assume success if no network error.
+                }).catch(err => {
+                    console.error("Update failed", err);
+                    alert("เกิดข้อผิดพลาดในการบันทึกสถานะไปยัง Server");
+                    // Rollback UI
+                    allAdminData[itemIndex].status = oldStatus;
+                    renderAdminTable();
+                    updateDashboard(allAdminData);
+                });
+            }
+        }
+    }
+
+    function exportToCSV() {
+        if (allAdminData.length === 0) { alert("ไม่มีข้อมูลให้ส่งออก"); return; }
+        
+        let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; 
+        csvContent += "Date,Ref ID,Operator,Total Amount,Status\n"; 
+
+        allAdminData.forEach(row => {
+            const opName = (row.operator || row.operator_name || "").replace(/,/g, " ");
+            const total = (row.total || row.total_payable || 0);
+            const line = `${row.displayDate},${row.ref || row.tracking_id},${opName},${total},${row.status}`;
+            csvContent += line + "\n";
+        });
+
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `tax_report_export_${new Date().toISOString().slice(0,10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function resetForm() {
+        if(confirm("ต้องการล้างข้อมูลและเริ่มรายการใหม่ใช่หรือไม่?")) {
+            document.getElementById('operator_name').value = ''; document.getElementById('operator_id').value = ''; document.getElementById('reporting_month').value = '';
+            FUEL_VOLUME_INPUT_IDS.forEach(id => document.getElementById(id).value = '');
+            clearResult(); setNewTrackingId(); backToForm();
+            const today = new Date(); document.getElementById('report_date').value = today.toISOString().split('T')[0];
+        }
+    }
+
+    // --- Updated loadOperators Function ---
+    function loadOperators() {
+        const loadingDiv = document.getElementById('loading-indicator');
+        loadingDiv.classList.remove('hidden');
+        loadingDiv.textContent = "กำลังโหลด...";
+        loadingDiv.className = "absolute top-0 right-0 m-4 text-xs text-blue-600 bg-white px-2 py-1 rounded shadow z-10";
+
+        fetch(GOOGLE_SCRIPT_URL + '?action=getOperators', { 
+            method: 'GET', 
+            redirect: 'follow', 
+            credentials: 'omit' 
+        })
+        .then(response => {
+            if (!response.ok) throw new Error('Network response was not ok');
+            const contentType = response.headers.get("content-type");
+            if (contentType && contentType.indexOf("application/json") === -1) {
+                throw new Error("Invalid Content-Type (Check GAS Permissions)");
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (!Array.isArray(data)) throw new Error("Format invalid");
+            
+            operatorsData = data; 
+            const dl = document.getElementById('operator_list'); 
+            dl.innerHTML = '';
+            data.forEach(op => { 
+                const o = document.createElement('option'); 
+                o.value = op.name; 
+                if(op.id) o.label = `(${op.id})`; 
+                dl.appendChild(o); 
+            });
+            
+            loadingDiv.textContent = "✅ โหลดข้อมูลสำเร็จ";
+            loadingDiv.className = "absolute top-0 right-0 m-4 text-xs text-green-600 bg-white px-2 py-1 rounded shadow z-10";
+            setTimeout(() => loadingDiv.classList.add('hidden'), 3000);
+        })
+        .catch(e => {
+            console.error("Load Operators Error:", e);
+            loadingDiv.innerHTML = "❌ โหลดไม่ได้ (คลิกเพื่อลองใหม่)";
+            loadingDiv.className = "absolute top-0 right-0 m-4 text-xs text-red-600 bg-white px-2 py-1 rounded shadow z-10 cursor-pointer";
+            loadingDiv.onclick = loadOperators;
+        });
+    }
+
+    function autoFillOperatorId() { const v = document.getElementById('operator_name').value; const f = operatorsData.find(o=>o.name===v); if(f&&f.id) document.getElementById('operator_id').value = f.id; clearResult(); }
+    
+    // ... (calculateTax, showError, clearResult, generateReportView, saveToGoogleSheet, backToForm, exportToPDF functions remain same as above) ...
+    function calculateTax() { /* same logic */ 
+        currentCalculationData = null;
+        const reportingMonth = document.getElementById('reporting_month').value; 
+        const reportingYearBE = document.getElementById('reporting_year_be').value; 
+        const reportDateInput = document.getElementById('report_date').value; 
+        const operatorName = document.getElementById('operator_name').value.trim();
+        const operatorId = document.getElementById('operator_id').value.trim();
+
+        if (!operatorName) { showError("❌ กรุณาระบุชื่อสถานประกอบการ"); return; }
+        if (!reportingMonth || !reportingYearBE || !reportDateInput) { showError("❌ กรุณากรอกวันที่ให้ครบ"); return; }
+        
+        let totalVolume = 0; let fuelVolumes = {}; let tableRowsData = [];
+        FUEL_VOLUME_INPUT_IDS.forEach(id => {
+            const val = parseFloat(document.getElementById(id).value) || 0; const volume = Math.max(0, val); fuelVolumes[id] = volume;
+            if (volume > 0) { totalVolume += volume; const fuelTax = volume * LOCAL_OBA_TAX_RATE; tableRowsData.push({ name: FUEL_NAMES[id], volume: volume, rate: LOCAL_OBA_TAX_RATE, tax: fuelTax }); }
+        });
+        if (totalVolume === 0) { showError("❌ กรุณาป้อนปริมาณน้ำมัน"); return; }
+        const rawTotalTax = totalVolume * LOCAL_OBA_TAX_RATE; const payableTax = Math.floor(rawTotalTax); 
+        const R_m = parseInt(reportingMonth); const R_y_ce = parseInt(reportingYearBE) - 543;
+        const S_date = new Date(reportDateInput + 'T00:00:00'); 
+        let D_y = R_y_ce; let D_m_index = R_m; if (R_m === 12) { D_y = R_y_ce + 1; D_m_index = 0; }
+        const D_date_official = new Date(D_y, D_m_index, DEADLINE_DAY);
+        let isLate = false; let fineAmount = 0; let surchargeAmount = 0; let monthsLate = 0;
+        if (S_date.getTime() > D_date_official.getTime()) {
+            isLate = true;
+            let diffYear = S_date.getFullYear() - D_date_official.getFullYear(); let diffMonth = S_date.getMonth() - D_date_official.getMonth();
+            monthsLate = (diffYear * 12) + diffMonth + 1; if (monthsLate < 0) monthsLate = 0;
+            fineAmount = payableTax * 2; surchargeAmount = payableTax * SURCHARGE_RATE * monthsLate;
+        }
+        const totalPayable = payableTax + fineAmount + surchargeAmount;
+        document.getElementById('output-date-status').textContent = isLate ? `❌ ล่าช้า (${monthsLate} เดือน)` : `✅ ทันกำหนด`;
+        document.getElementById('date-status-card').className = isLate ? 'mb-4 p-4 rounded-xl border-2 bg-red-100 border-red-400 text-red-800' : 'mb-4 p-4 rounded-xl border-2 bg-green-50 border-green-300 text-green-800';
+        document.getElementById('output-total-volume').textContent = formatCurrency(totalVolume);
+        document.getElementById('output-tax').textContent = formatInteger(payableTax);
+        if (isLate) {
+            document.getElementById('penalty-area').classList.remove('hidden'); document.getElementById('output-fine').textContent = formatCurrency(fineAmount); document.getElementById('output-surcharge').textContent = formatCurrency(surchargeAmount); document.getElementById('output-total-payable').textContent = formatCurrency(totalPayable);
+        } else { document.getElementById('penalty-area').classList.add('hidden'); }
+        document.getElementById('result-area').classList.remove('hidden'); document.getElementById('error-message').classList.add('hidden');
+        currentCalculationData = {
+            tracking_id: currentTrackingId, operator_name: operatorName, operator_id: operatorId,
+            month: reportingMonth, year: reportingYearBE, date: reportDateInput, status: isLate ? "Late" : "On Time",
+            vol_diesel: fuelVolumes['volume_diesel'], vol_g95: fuelVolumes['volume_g95'], vol_e20: fuelVolumes['volume_e20'], vol_g91: fuelVolumes['volume_g91'], vol_lpg: fuelVolumes['volume_lpg'], vol_ngv: fuelVolumes['volume_ngv'],
+            total_volume: totalVolume, tax: payableTax, fine: fineAmount, surcharge: surchargeAmount, total_payable: totalPayable, isLate: isLate, tableData: tableRowsData,
+            monthName: document.querySelector(`#reporting_month option[value="${reportingMonth}"]`).text,
+            dateFormatted: S_date.toLocaleDateString('th-TH', {day:'numeric', month:'long', year:'numeric'})
+        };
+    }
+    function showError(msg) { const d = document.getElementById('error-message'); d.textContent = msg; d.classList.remove('hidden'); d.scrollIntoView({behavior:'smooth',block:'center'}); }
+    function clearResult() { document.getElementById('result-area').classList.add('hidden'); currentCalculationData = null; }
+    function generateReportView() {
+        const d = currentCalculationData;
+        document.getElementById('rpt-operator').textContent = d.operator_name; document.getElementById('rpt-taxid').textContent = d.operator_id; document.getElementById('rpt-month').textContent = d.monthName; document.getElementById('rpt-year').textContent = d.year; document.getElementById('rpt-tracking-id').textContent = d.tracking_id;
+        const tbody = document.getElementById('rpt-table-body'); tbody.innerHTML = '';
+        d.tableData.forEach((row, index) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td class="border border-black p-2 text-center">${index + 1}</td><td class="border border-black p-2">${row.name}</td><td class="border border-black p-2 text-right">${formatCurrency(row.volume)}</td><td class="border border-black p-2 text-center">${row.rate}</td><td class="border border-black p-2 text-right">${formatCurrency(row.tax)}</td>`;
+            tbody.appendChild(tr);
+        });
+        document.getElementById('rpt-total-vol').textContent = formatCurrency(d.total_volume); document.getElementById('rpt-total-tax').textContent = formatInteger(d.tax); document.getElementById('rpt-total-text').textContent = "(" + ThaiBahtText(d.tax) + ")"; document.getElementById('rpt-date-print').textContent = d.dateFormatted;
+        if (d.isLate) { document.getElementById('rpt-penalty-box').classList.remove('hidden'); document.getElementById('rpt-fine').textContent = formatCurrency(d.fine); document.getElementById('rpt-surcharge').textContent = formatCurrency(d.surcharge); document.getElementById('rpt-grand-total').textContent = formatCurrency(d.total_payable); } else { document.getElementById('rpt-penalty-box').classList.add('hidden'); }
+    }
+    function saveToGoogleSheet() {
+        const statusDiv = document.getElementById('save-status'); const btn = document.getElementById('btn-save');
+        if (!currentCalculationData) return;
+        btn.disabled = true; btn.innerHTML = `กำลังบันทึก... (Ref: ${currentTrackingId})`; statusDiv.classList.add('hidden');
+        fetch(GOOGLE_SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(currentCalculationData) })
+        .then(() => { generateReportView(); document.getElementById('main-form').classList.add('hidden'); document.getElementById('report-view').classList.remove('hidden'); window.scrollTo(0, 0); btn.disabled = false; btn.innerHTML = `บันทึกข้อมูลและออกรายงาน`; })
+        .catch(error => { console.error('Error:', error); statusDiv.textContent = "❌ บันทึกไม่สำเร็จ: " + error.message; statusDiv.classList.remove('hidden'); btn.disabled = false; btn.innerHTML = `ลองใหม่`; });
+    }
+    function backToForm() { document.getElementById('report-view').classList.add('hidden'); document.getElementById('main-form').classList.remove('hidden'); window.scrollTo(0, 0); }
+    function exportToPDF() {
+        const btn = document.getElementById('btn-pdf-export'); const originalText = btn.innerHTML; btn.innerHTML = `<span class="animate-pulse">กำลังสร้าง PDF...</span>`; btn.disabled = true;
+        const element = document.getElementById('pdf-content');
+        const opt = { margin: [5, 5, 5, 5], filename: `tax-report-${currentTrackingId}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, scrollY: 0 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, enableLinks: false };
+        html2pdf().set(opt).from(element).save().then(() => { btn.innerHTML = originalText; btn.disabled = false; }).catch(err => { console.error("PDF Error:", err); alert("เกิดข้อผิดพลาดในการสร้าง PDF"); btn.innerHTML = originalText; btn.disabled = false; });
+    }
+</script>
+
+</body>
+</html>
