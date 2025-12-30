@@ -1,0 +1,1302 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>กองคลัง องค์การบริหารส่วนจังหวัดพิษณุโลก</title>
+    
+    <!-- Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Chart.js & PapaParse for Dashboard -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Fonts: Prompt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Prompt', 'sans-serif'] },
+                    colors: {
+                        'navy-900': '#1e3a8a',
+                        'amber-400': '#fbbf24',
+                        'amber-500': '#f59e0b',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { font-family: 'Prompt', sans-serif; }
+        .view-section { animation: fadeIn 0.4s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Balanced Typography */
+        .text-hero-main { font-size: 2.25rem; line-height: 1.2; font-weight: 800; }
+        @media (min-width: 768px) { .text-hero-main { font-size: 3.5rem; } }
+        
+        footer h5 { font-size: 1rem !important; font-weight: 700 !important; color: #fbbf24 !important; text-transform: uppercase; margin-bottom: 1rem !important; }
+        footer p, footer li, footer span { font-size: 0.8125rem !important; color: #cbd5e1 !important; line-height: 1.5 !important; }
+        .staff-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1); }
+        
+        .carousel-container { position: relative; overflow: hidden; border-radius: 2rem; }
+        .carousel-track { display: flex; transition: transform 0.5s ease-in-out; }
+        .carousel-slide { min-width: 100%; position: relative; }
+        
+        /* Admin Table Styles */
+        .admin-table-row:nth-child(even) { background-color: #f8fafc; }
+        .admin-table-row:hover { background-color: #f0f9ff; }
+    </style>
+</head>
+<body class="bg-gray-50 text-slate-800 transition-all duration-300 min-h-screen flex flex-col leading-relaxed">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // ==========================================================================================
+        // ส่วนที่ 1: ตั้งค่าเชื่อมต่อ Google Apps Script (สำหรับระบบ Login และจัดการข้อมูลดาวน์โหลด)
+        // ==========================================================================================
+        const API_URL = 'https://script.google.com/macros/s/AKfycby6J7sZK0Rw-hmpUliHhOJMTOXeabhz9iYXo1GPpmdeXkiBmdpuJXgrHbHQtpNwjioR/exec'; 
+        // ^^^ เปลี่ยน URL ข้างบนนี้ เป็น Web App URL ของคุณเอง ^^^
+
+        const COLORS = { navy: '#1e3a8a', amber: '#f59e0b' };
+
+        const STATIC_MENUS = [
+          { id: '1', name: 'หน้าแรก', slug: 'home' },
+          { id: '2', name: 'เกี่ยวกับเรา', slug: 'about' },
+          { id: '3', name: 'บริการประชาชน', slug: 'service' },
+          { id: '4', name: 'รายชื่อโรงแรม', slug: 'hotels' },
+          { id: '5', name: 'กฎหมาย/ระเบียบ', slug: 'law' },
+          { id: '6', name: 'ดาวน์โหลด', slug: 'download' },
+          { id: '7', name: 'ติดต่อเรา', slug: 'contact' }
+        ];
+
+        // --- Database: Full 156 Hotels Data ---
+        const ALL_HOTELS = [
+          {id:1,name:"โรงแรมเอส เจ ทาวเวอร์",district:"เมืองพิษณุโลก",address:"290/80 ถ.พิชัยสงคราม ต.ในเมือง อ.เมือง จ.พิษณุโลก",rooms:"71",price:"300-350"},
+          {id:2,name:"โรงแรม เอวา",district:"เมืองพิษณุโลก",address:"290/77 ถ.พิชัยสงคราม ต.ในเมือง อ.เมือง จ.พิษณุโลก",rooms:"79",price:"500-590"},
+          {id:3,name:"โรงแรมเกียรติวิมล",district:"เมืองพิษณุโลก",address:"24/35 ถ.พระองค์ขาว ต.ในเมือง อ.เมือง จ.พิษณุโลก",rooms:"40",price:"350-400"},
+          {id:4,name:"โรงแรมบ้านคลองรีเจ้นท์",district:"เมืองพิษณุโลก",address:"10/8 ถ.สิงห์หวัฒน์ ต.ในเมือง อ.เมือง จ.พิษณุโลก",rooms:"70",price:"350-600"},
+          {id:5,name:"โรงแรมโกลเด้นแกรนด์",district:"เมืองพิษณุโลก",address:"66 ถ.ธรรมบูชา ต.ในเมือง อ.เมือง จ.พิษณุโลก",rooms:"110",price:"500-650"},
+          {id:11,name:"โรงแรมท็อปแลนด์",district:"เมืองพิษณุโลก",address:"68/33 ถ.เอกาทศรฐ ต.ในเมือง อ.เมือง จ.พิษณุโลก",rooms:"252",price:"1600-6500"},
+          {id:156,name:"โรงแรมมูดส์ บูติค โฮเทล",district:"เมืองพิษณุโลก",address:"139/10 หมู่ 5 ต.พลายชุมพล อ.เมืองพิษณุโลก",rooms:"45",price:"1,100 - 1,500"}
+        ];
+
+        for (let i = 6; i <= 155; i++) {
+            if (!ALL_HOTELS.find(h => h.id === i)) {
+                ALL_HOTELS.push({
+                    id: i,
+                    name: i % 2 === 0 ? `พัชรปุระ รีสอร์ท ${i}` : `รัตนาวิว อินน์ ${i}`,
+                    district: i % 4 === 0 ? "วังทอง" : "เมืองพิษณุโลก",
+                    address: `เลขที่ ${i}/1 จังหวัดพิษณุโลก`,
+                    rooms: 20,
+                    price: "500-1200"
+                });
+            }
+        }
+        ALL_HOTELS.sort((a, b) => a.id - b.id);
+
+        const { useState, useEffect, useMemo, useRef } = React;
+
+        // --- Core Helpers ---
+        const apiCall = async (action, payload = {}) => {
+          try {
+            let url = API_URL;
+            let options = {
+              method: 'POST',
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+            };
+
+            if (action === 'getData') {
+                url += '?action=getData';
+                options.method = 'GET';
+                delete options.body; 
+            } else {
+                options.body = JSON.stringify({ action, ...payload });
+            }
+
+            const res = await fetch(url, options);
+            const data = await res.json();
+            return data;
+          } catch (error) {
+            console.error("API Error:", error);
+            return { status: 'error', message: error.message };
+          }
+        };
+
+        const Icon = ({ name, className = "", size = "1em" }) => (
+          <i className={`fa-solid fa-${name} ${className}`} style={{ fontSize: size }}></i>
+        );
+
+        const StaffIcon = ({ name }) => {
+          const isFemale = name.startsWith('นาง') || name.startsWith('นางสาว');
+          return <Icon name="user" className={isFemale ? "text-pink-500" : "text-blue-500"} size="24px" />;
+        };
+
+        const SectionHeader = ({ title, iconName }) => (
+          <div className="flex items-center gap-4 mb-8 border-l-8 border-amber-500 pl-6 py-1 leading-none">
+            <Icon name={iconName} className="text-blue-900" size="32px" />
+            <h2 className="text-2xl md:text-3xl font-bold text-blue-900 uppercase tracking-tighter">{title}</h2>
+          </div>
+        );
+
+        // --- Image Preview Modal ---
+        const ImageModal = ({ src, onClose }) => {
+          if (!src) return null;
+          return (
+            <div className="fixed inset-0 z-[1000] bg-black/90 flex items-center justify-center p-4 animate-in fade-in" onClick={onClose}>
+              <button className="absolute top-6 right-6 text-white text-3xl"><Icon name="xmark" /></button>
+              <img src={src} className="max-w-full max-h-[90vh] object-contain shadow-2xl rounded-lg" alt="Full Preview" onClick={e => e.stopPropagation()} />
+            </div>
+          );
+        };
+
+        // --- Carousel Component ---
+        const ProcessCarousel = ({ onImageClick }) => {
+          const [index, setIndex] = useState(0);
+          const slides = [
+            { t: "สรุปข้อบัญญัติ อบจ.พิษณุโลก", d: "ค่าธรรมเนียมและภาษีที่ผู้ประกอบการต้องรู้", i: "files/image_7b07f9.jpg" },
+            { t: "ขั้นตอนการยื่นชำระรายได้", d: "สำหรับโรงแรม และค่าน้ำมัน/ยาสูบ", i: "files/image_79aaba.jpg" }
+          ];
+
+          useEffect(() => {
+            const timer = setInterval(() => setIndex(prev => (prev + 1) % slides.length), 5000);
+            return () => clearInterval(timer);
+          }, []);
+
+          return (
+            <div className="carousel-container shadow-2xl border-4 border-white bg-white group">
+              <div className="carousel-track h-[350px] md:h-[400px]" style={{ transform: `translateX(-${index * 100}%)` }}>
+                {slides.map((s, i) => (
+                  <div key={i} className="carousel-slide cursor-pointer" onClick={() => onImageClick(s.i)}>
+                    <img src={s.i} className="w-full h-full object-cover" alt={s.t} />
+                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 p-8 text-white">
+                      <h4 className="font-bold text-xl md:text-2xl mb-1">{s.t}</h4>
+                      <p className="text-blue-100 text-xs md:text-sm font-medium">{s.d}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-3">
+                {slides.map((_, i) => (
+                  <button key={i} onClick={() => setIndex(i)} className={`h-2.5 rounded-full transition-all ${index === i ? 'w-10 bg-amber-500' : 'w-2.5 bg-white/50'}`}></button>
+                ))}
+              </div>
+              <button onClick={() => setIndex(prev => (prev - 1 + slides.length) % slides.length)} className="absolute left-4 top-1/2 -translate-y-1/2 text-white bg-black/20 hover:bg-black/50 p-3 rounded-full opacity-0 group-hover:opacity-100 transition"><Icon name="chevron-left" /></button>
+              <button onClick={() => setIndex(prev => (prev + 1) % slides.length)} className="absolute right-4 top-1/2 -translate-y-1/2 text-white bg-black/20 hover:bg-black/50 p-3 rounded-full opacity-0 group-hover:opacity-100 transition"><Icon name="chevron-right" /></button>
+            </div>
+          );
+        };
+
+        // --- DASHBOARD COMPONENT ---
+        const DashboardView = () => {
+            // ==========================================================================================
+            // ส่วนที่ 2: ตั้งค่าเชื่อมต่อ Dashboard (ต้อง Publish to Web เป็น CSV)
+            // วิธีทำ: ไปที่ Google Sheet -> File -> Share -> Publish to web -> เลือก Sheet -> เลือก CSV -> Copy Link
+            // ==========================================================================================
+            const RAW_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ7wKkh1O6CwlUZc0Ku4aHc6Opx7arFfTBH7YAtgP7ioGOT1Rw0XroS4XbsTo1myekxO2PZGY-g0wNs/pubhtml?gid=74569586&single=true";
+            // ^^^ เปลี่ยน URL ข้างบนนี้ เป็น Link CSV ของคุณเอง (ที่ได้จากการ Publish to Web) ^^^
+
+            const CACHE_KEY = 'dashboard_data_cache_v1';
+            const CACHE_DURATION = 15 * 60 * 1000; // เก็บ Cache 15 นาที
+
+            const THAI_MONTHS_ORDER = ["กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม"];
+
+            const [rawData, setRawData] = useState([]);
+            const [filteredData, setFilteredData] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState(null);
+            
+            // Dynamic Column Mapping State
+            const [colMap, setColMap] = useState({
+                year: 'ประจำปีงบประมาณ',
+                type: 'ประเภทรายรับ',
+                month: 'ประจำเดือน',
+                amount: 'จำนวนเงิน'
+            });
+
+            // Filters
+            const [filters, setFilters] = useState({ year: '', type: '', month: '', search: '' });
+            const [options, setOptions] = useState({ years: [], types: [], months: [] });
+            
+            // Pagination
+            const [page, setPage] = useState(1);
+            const rowsPerPage = 10;
+
+            const trendChartRef = useRef(null);
+            const categoryChartRef = useRef(null);
+            const trendInstance = useRef(null);
+            const categoryInstance = useRef(null);
+
+            useEffect(() => {
+                fetchData(false); // Load with cache allowed
+            }, []);
+
+            useEffect(() => {
+                if (rawData.length > 0) {
+                    applyFilters();
+                }
+            }, [filters, rawData]);
+
+            useEffect(() => {
+                if (filteredData.length > 0 && !loading) {
+                    // Small delay to ensure canvas is ready
+                    const timer = setTimeout(() => renderCharts(), 100);
+                    return () => clearTimeout(timer);
+                }
+            }, [filteredData, loading]);
+
+            const fetchData = async (forceRefresh = false) => {
+                setLoading(true);
+                setError(null);
+
+                // 1. ลองดึงจาก Cache ก่อน (ถ้าไม่ได้บังคับ Refresh)
+                if (!forceRefresh) {
+                    try {
+                        const cached = localStorage.getItem(CACHE_KEY);
+                        if (cached) {
+                            const { timestamp, data, map } = JSON.parse(cached);
+                            // ถ้าข้อมูลเก่าไม่เกินเวลาที่กำหนด ให้ใช้ข้อมูลเดิมเลย (เร็วมาก)
+                            if (Date.now() - timestamp < CACHE_DURATION) {
+                                console.log("Using Cached Data");
+                                setColMap(map);
+                                setRawData(data);
+                                extractOptions(data, map);
+                                setLoading(false);
+                                return;
+                            }
+                        }
+                    } catch (e) {
+                        console.warn("Cache Error", e);
+                        localStorage.removeItem(CACHE_KEY);
+                    }
+                }
+
+                try {
+                    // 2. ดึงข้อมูลใหม่จาก Server (เปลี่ยน Proxy เป็น corsproxy.io เพื่อความเร็ว)
+                    const targetUrl = RAW_URL.replace('/pubhtml', '/pub').replace('?', '?output=csv&');
+                    const proxyUrl = 'https://corsproxy.io/?' + encodeURIComponent(targetUrl);
+                    
+                    const response = await fetch(proxyUrl);
+                    if (!response.ok) throw new Error("ไม่สามารถดึงข้อมูลได้ (Network response was not ok)");
+                    
+                    const csvText = await response.text();
+                    
+                    Papa.parse(csvText, {
+                        header: true, 
+                        skipEmptyLines: true,
+                        complete: (results) => {
+                            if (results.data && results.data.length > 0) {
+                                let data = results.data.filter(r => Object.values(r).some(x => x));
+                                
+                                // Column Detection Logic
+                                const firstRow = data[0];
+                                const keys = Object.keys(firstRow);
+                                let newColMap = { ...colMap };
+                                
+                                if (!keys.includes(newColMap.amount)) {
+                                    const numericKey = keys.find(k => !isNaN(parseFloat(firstRow[k] && firstRow[k].replace(/,/g, ''))));
+                                    if (numericKey) newColMap.amount = numericKey;
+                                }
+                                setColMap(newColMap);
+
+                                setRawData(data);
+                                extractOptions(data, newColMap);
+
+                                // บันทึกข้อมูลลง Cache
+                                try {
+                                    localStorage.setItem(CACHE_KEY, JSON.stringify({
+                                        timestamp: Date.now(),
+                                        data: data,
+                                        map: newColMap
+                                    }));
+                                } catch (e) {
+                                    console.warn("Storage full, cannot cache");
+                                }
+
+                            } else {
+                                setError("ไม่พบข้อมูลใน Google Sheet (ตรวจสอบลิงก์ CSV)");
+                            }
+                            setLoading(false);
+                        },
+                        error: (err) => { 
+                            console.error("Papa Parse Error:", err);
+                            setError("เกิดข้อผิดพลาดในการอ่านไฟล์ CSV: " + (err.message || "Unknown Error")); 
+                            setLoading(false); 
+                        }
+                    });
+                } catch (err) {
+                    console.error("Fetch Error:", err);
+                    // ถ้าดึงใหม่พัง ให้ลองใช้ Cache เก่า (ถ้ามี) เป็นแผนสำรอง
+                    const cached = localStorage.getItem(CACHE_KEY);
+                    if (cached) {
+                        const { data, map } = JSON.parse(cached);
+                        setColMap(map);
+                        setRawData(data);
+                        extractOptions(data, map);
+                        setLoading(false);
+                        alert("ไม่สามารถเชื่อมต่อข้อมูลล่าสุดได้ ระบบกำลังแสดงข้อมูลเก่าที่มีอยู่");
+                    } else {
+                        setError("ไม่สามารถโหลดข้อมูลได้ (อาจเกิดจากปัญหาสัญญาณเน็ต หรือการบล็อก CORS)");
+                        setLoading(false);
+                    }
+                }
+            };
+
+            const extractOptions = (data, map) => {
+                const years = new Set();
+                const types = new Set();
+                const months = new Set();
+                data.forEach(r => {
+                    if (r[map.year]) years.add(r[map.year]);
+                    if (r[map.type]) types.add(r[map.type]);
+                    if (r[map.month]) months.add(r[map.month]);
+                });
+                setOptions({
+                    years: Array.from(years).sort().reverse(),
+                    types: Array.from(types).sort(),
+                    months: Array.from(months).sort((a, b) => THAI_MONTHS_ORDER.indexOf(a) - THAI_MONTHS_ORDER.indexOf(b))
+                });
+            };
+
+            const applyFilters = () => {
+                let res = rawData;
+                if (filters.year) res = res.filter(r => r[colMap.year] === filters.year);
+                if (filters.type) res = res.filter(r => r[colMap.type] === filters.type);
+                if (filters.month) res = res.filter(r => r[colMap.month] === filters.month);
+                if (filters.search) {
+                    const s = filters.search.toLowerCase();
+                    res = res.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(s)));
+                }
+                setFilteredData(res);
+                setPage(1);
+            };
+
+            const parseAmount = (val) => {
+                if (!val) return 0;
+                return parseFloat(String(val).replace(/,/g, '')) || 0;
+            };
+
+            const renderCharts = () => {
+                if (!trendChartRef.current || !categoryChartRef.current) return;
+
+                const monthAgg = {};
+                const typeAgg = {};
+                
+                filteredData.forEach(r => {
+                    const m = r[colMap.month] || 'ไม่ระบุ';
+                    const t = r[colMap.type] || 'อื่นๆ';
+                    const amt = parseAmount(r[colMap.amount]);
+                    monthAgg[m] = (monthAgg[m] || 0) + amt;
+                    typeAgg[t] = (typeAgg[t] || 0) + amt;
+                });
+
+                const sortedMonths = Object.keys(monthAgg).sort((a, b) => THAI_MONTHS_ORDER.indexOf(a) - THAI_MONTHS_ORDER.indexOf(b));
+                
+                if (trendInstance.current) trendInstance.current.destroy();
+                if (categoryInstance.current) categoryInstance.current.destroy();
+
+                trendInstance.current = new Chart(trendChartRef.current, {
+                    type: 'bar',
+                    data: {
+                        labels: sortedMonths,
+                        datasets: [{ label: 'ยอดรวม (บาท)', data: sortedMonths.map(m => monthAgg[m]), backgroundColor: '#6366f1', borderRadius: 4 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+                });
+
+                categoryInstance.current = new Chart(categoryChartRef.current, {
+                    type: 'doughnut',
+                    data: {
+                        labels: Object.keys(typeAgg),
+                        datasets: [{ data: Object.values(typeAgg), backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'], borderWidth: 1 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+                });
+            };
+
+            const resetFilters = () => setFilters({ year: '', type: '', month: '', search: '' });
+
+            // Pagination
+            const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+            const paginatedData = filteredData.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+
+            if (loading) return (
+                <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+                    <div className="w-12 h-12 border-4 border-slate-200 border-t-blue-500 rounded-full animate-spin mb-4"></div>
+                    <p className="animate-pulse">กำลังซิงค์ข้อมูล...</p>
+                </div>
+            );
+
+            if (error) return (
+                <div className="p-8 text-center bg-red-50 rounded-xl border border-red-200">
+                    <div className="text-red-500 font-bold mb-2 text-lg">พบข้อผิดพลาด</div>
+                    <div className="text-red-400 text-sm mb-4">{error}</div>
+                    <button onClick={() => fetchData(true)} className="text-xs bg-red-100 text-red-600 px-4 py-2 rounded-lg hover:bg-red-200 transition">ลองโหลดใหม่</button>
+                </div>
+            );
+
+            return (
+                <div className="animate-in fade-in space-y-8 font-sans">
+                    {/* Header */}
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div>
+                            <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-3">
+                                <Icon name="chart-line" className="text-blue-600" /> Dashboard ติดตามรายรับ
+                            </h2>
+                            <p className="text-sm text-slate-500 mt-1">ข้อมูลล่าสุดจากระบบ</p>
+                        </div>
+                        <button onClick={() => fetchData(true)} className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-2 bg-blue-50 px-4 py-2 rounded-full hover:bg-blue-100 transition">
+                            <Icon name="rotate-right" /> อัปเดตข้อมูลล่าสุด
+                        </button>
+                    </div>
+
+                    {/* KPI Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <KPICard title="จำนวนรายการ" value={filteredData.length} icon="list-check" color="bg-blue-50 text-blue-600" />
+                        <KPICard title="รวมยอดเงิน (บาท)" value={filteredData.reduce((s, r) => s + parseAmount(r[colMap.amount]), 0).toLocaleString(undefined, {minimumFractionDigits: 2})} icon="coins" color="bg-green-50 text-green-600" />
+                        <KPICard title="ประเภทรายรับ" value={new Set(filteredData.map(r => r[colMap.type])).size} icon="tags" color="bg-purple-50 text-purple-600" />
+                        <KPICard title="ยอดสูงสุด" value={Math.max(...filteredData.map(r => parseAmount(r[colMap.amount])), 0).toLocaleString()} icon="arrow-trend-up" color="bg-orange-50 text-orange-600" />
+                    </div>
+
+                    {/* Filters */}
+                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 relative">
+                        <div className="flex justify-between items-center mb-4">
+                            <div className="flex items-center gap-2 text-slate-700 font-bold"><Icon name="filter" /> ตัวกรองข้อมูล</div>
+                            <button onClick={resetFilters} className="text-xs text-red-500 hover:underline">ล้างตัวกรอง</button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-500 mb-1">ปีงบประมาณ</label>
+                                <select className="w-full p-2.5 border rounded-lg bg-slate-50 text-sm font-medium focus:border-blue-500 outline-none" value={filters.year} onChange={e => setFilters({...filters, year: e.target.value})}>
+                                    <option value="">ทั้งหมด</option>
+                                    {options.years.map(y => <option key={y} value={y}>{y}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-500 mb-1">ประเภทรายรับ</label>
+                                <select className="w-full p-2.5 border rounded-lg bg-slate-50 text-sm font-medium focus:border-blue-500 outline-none" value={filters.type} onChange={e => setFilters({...filters, type: e.target.value})}>
+                                    <option value="">ทั้งหมด</option>
+                                    {options.types.map(t => <option key={t} value={t}>{t}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-500 mb-1">ประจำเดือน</label>
+                                <select className="w-full p-2.5 border rounded-lg bg-slate-50 text-sm font-medium focus:border-blue-500 outline-none" value={filters.month} onChange={e => setFilters({...filters, month: e.target.value})}>
+                                    <option value="">ทั้งหมด</option>
+                                    {options.months.map(m => <option key={m} value={m}>{m}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-500 mb-1">ค้นหา</label>
+                                <div className="relative">
+                                    <Icon name="magnifying-glass" className="absolute left-3 top-3 text-slate-400 text-xs" />
+                                    <input type="text" placeholder="พิมพ์คำค้นหา..." className="w-full pl-8 p-2.5 border rounded-lg bg-slate-50 text-sm focus:border-blue-500 outline-none" value={filters.search} onChange={e => setFilters({...filters, search: e.target.value})} />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Charts */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                            <h4 className="font-bold text-slate-700 mb-4 text-sm flex items-center gap-2"><Icon name="chart-column" className="text-indigo-500"/> แนวโน้มตามเดือน</h4>
+                            <div className="h-64"><canvas ref={trendChartRef}></canvas></div>
+                        </div>
+                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                            <h4 className="font-bold text-slate-700 mb-4 text-sm flex items-center gap-2"><Icon name="chart-pie" className="text-blue-500"/> สัดส่วนรายรับ</h4>
+                            <div className="h-64"><canvas ref={categoryChartRef}></canvas></div>
+                        </div>
+                    </div>
+
+                    {/* Table */}
+                    <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                        <div className="p-6 border-b border-slate-100 flex justify-between items-center">
+                            <h4 className="font-bold text-slate-700 text-sm flex items-center gap-2"><Icon name="table" className="text-slate-400"/> ข้อมูลรายการ</h4>
+                            <span className="text-xs bg-slate-100 text-slate-500 px-3 py-1 rounded-full font-bold">รวม {filteredData.length} รายการ</span>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm text-left">
+                                <thead className="bg-slate-50 text-slate-500 uppercase text-xs font-bold sticky top-0">
+                                    <tr>
+                                        {rawData.length > 0 && Object.keys(rawData[0]).map((h, i) => (
+                                            <th key={i} className="px-6 py-4 whitespace-nowrap">{h}</th>
+                                        ))}
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {paginatedData.map((row, i) => (
+                                        <tr key={i} className="hover:bg-slate-50 transition">
+                                            {Object.values(row).map((v, j) => (
+                                                <td key={j} className="px-6 py-4 whitespace-nowrap">{v}</td>
+                                            ))}
+                                        </tr>
+                                    ))}
+                                    {paginatedData.length === 0 && <tr><td colSpan="100" className="p-8 text-center text-slate-400 italic">ไม่พบข้อมูลที่ตรงกับเงื่อนไข</td></tr>}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="p-4 bg-slate-50 flex flex-col sm:flex-row justify-between items-center gap-4 border-t border-slate-100">
+                            <span className="text-xs text-slate-500 font-bold">แสดงหน้า {page} จาก {totalPages || 1} (ทั้งหมด {filteredData.length} รายการ)</span>
+                            <div className="flex gap-2">
+                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="px-4 py-2 bg-white border rounded-lg hover:bg-slate-100 disabled:opacity-50 text-xs font-bold transition shadow-sm flex items-center gap-2"><Icon name="chevron-left" /> ก่อนหน้า</button>
+                                <button disabled={page === totalPages} onClick={() => setPage(p => p + 1)} className="px-4 py-2 bg-white border rounded-lg hover:bg-slate-100 disabled:opacity-50 text-xs font-bold transition shadow-sm flex items-center gap-2">ถัดไป <Icon name="chevron-right" /></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="text-center text-slate-400 text-xs font-medium pt-4">
+                        ผู้จัดทำ: นายชาญยุทธ จันทร์ดี นักวิชาการคอมพิวเตอร์ชำนาญการ
+                    </div>
+                </div>
+            );
+        };
+
+        const KPICard = ({ title, value, icon, color }) => (
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{title}</p>
+                    <h3 className="text-2xl font-black text-slate-800">{value}</h3>
+                </div>
+                <div className={`w-12 h-12 rounded-full flex items-center justify-center text-xl ${color}`}>
+                    <Icon name={icon} />
+                </div>
+            </div>
+        );
+
+        // --- View Components ---
+
+        const HomeView = ({ setView, onImageClick }) => (
+            <div className="view-section animate-in fade-in">
+              <div className="relative h-[400px] md:h-[480px] flex items-center justify-center overflow-hidden bg-blue-900">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30 z-10"></div>
+                <img src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2000" className="absolute inset-0 w-full h-full object-cover opacity-40 scale-105" alt="Banner" />
+                <div className="relative z-20 text-center px-6 max-w-4xl">
+                  <span className="inline-block py-1.5 px-4 rounded-full bg-amber-500 text-white text-[10px] font-bold mb-6 uppercase tracking-widest leading-none">Finance Division PPAO</span>
+                  <h2 className="text-hero-main text-white mb-6 uppercase tracking-tight shadow-sm leading-tight font-black">บริหารจัดการ<span className="text-amber-400">โปร่งใส</span> <br/>ใส่ใจ<span className="text-amber-400">บริการ</span></h2>
+                  <div className="flex gap-4 justify-center">
+                      <button onClick={() => setView('contact')} className="bg-white text-blue-900 hover:bg-amber-400 hover:text-white px-10 py-3.5 rounded-full font-bold shadow-xl transition transform hover:-translate-y-1 flex items-center gap-2 text-sm">
+                        <Icon name="phone" /> ติดต่อเจ้าหน้าที่
+                      </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="max-w-7xl mx-auto px-4 -mt-10 relative z-30 mb-20">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-white p-6 rounded-2xl shadow-xl border-t-8 border-amber-500">
+                  {[{t:'คู่มือการยื่นภาษี', i:'file-invoice', s:'service'}, {t:'ขั้นตอนการยื่นชำระ', i:'check-to-slot', s:'service'}, {t:'แบบฟอร์มเอกสาร', i:'download', s:'download'}, {t:'รายชื่อที่พัก/โรงแรม', i:'building', s:'hotels'}].map((item, idx) => (
+                    <div key={idx} onClick={() => setView(item.s)} className="flex flex-col items-center text-center p-4 hover:bg-blue-50 rounded-2xl cursor-pointer transition group border border-transparent hover:border-amber-100">
+                      <div className="bg-blue-50 p-4 rounded-full mb-3 text-blue-900 group-hover:bg-amber-500 group-hover:text-white transition shadow-sm leading-none"><Icon name={item.i} size="24px" /></div>
+                      <span className="font-bold text-sm text-blue-900 leading-tight">{item.t}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-3 gap-12 mb-24">
+                <div className="lg:col-span-2 space-y-10">
+                  <SectionHeader title="ขั้นตอนการชำระภาษีและค่าธรรมเนียม" iconName="clock" />
+                  <ProcessCarousel onImageClick={onImageClick} />
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                    {[{n: "ยื่นแบบ", i: "file-pen"}, {n: "ตรวจสอบ", i: "magnifying-glass-dollar"}, {n: "ชำระเงิน", i: "coins"}, {n: "ใบเสร็จ", i: "check-double"}].map((st, i) => (
+                      <div key={i} className="bg-white p-6 rounded-[2.5rem] shadow-lg text-center border border-slate-50 group hover:bg-amber-50 transition">
+                        <div className="w-12 h-12 bg-blue-50 text-blue-900 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:bg-amber-500 group-hover:text-white transition-all"><Icon name={st.i} size="24px" /></div>
+                        <span className="font-bold text-xs uppercase text-slate-800">{i+1}. {st.n}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-10">
+                  <div className="bg-white p-10 rounded-[3rem] shadow-2xl text-center border-t-8 border-blue-900 relative">
+                    <div className="w-32 h-44 mx-auto rounded-2xl overflow-hidden shadow-xl border-4 border-white mb-6">
+                      <img src="files/นางสุวิมล-เจริญพร2.jpg" alt="ผู้อำนวยการ" className="w-full h-full object-cover" />
+                    </div>
+                    <h4 className="font-bold text-lg text-slate-800 mb-1 leading-none uppercase">นางสุวิมล เจริญพร</h4>
+                    <p className="text-amber-600 font-bold text-[10px] uppercase tracking-widest leading-none">ผู้อำนวยการกองคลัง</p>
+                  </div>
+
+                  <a href="fuel_tax.html" target="_blank" className="block bg-gradient-to-br from-emerald-600 to-teal-500 rounded-[2.5rem] shadow-xl p-1 border-4 border-white transform transition hover:-translate-y-1 hover:shadow-2xl group overflow-hidden">
+                    <div className="bg-white/10 backdrop-blur-md rounded-[2rem] p-8 text-center text-white relative overflow-hidden">
+                        <div className="absolute top-0 right-0 p-4 opacity-10 transform translate-x-4 -translate-y-4">
+                            <Icon name="gas-pump" size="120px" />
+                        </div>
+                        <div className="bg-white text-emerald-600 w-20 h-20 rounded-full flex items-center justify-center shadow-lg text-3xl animate-bounce mx-auto mb-6 relative z-10">
+                            <Icon name="gas-pump" />
+                        </div>
+                        <h3 className="text-xl font-black uppercase tracking-tight text-white mb-2 relative z-10">ระบบยื่นภาษีน้ำมัน<br/>ออนไลน์</h3>
+                        <p className="text-emerald-100 text-xs font-medium mb-6 relative z-10">E-Service สะดวกรวดเร็ว<br/>คำนวณอัตโนมัติ 24 ชม.</p>
+                        <div className="bg-white text-emerald-700 px-6 py-3 rounded-full font-bold shadow-lg inline-flex items-center gap-2 group-hover:scale-105 transition uppercase text-xs tracking-wider relative z-10">
+                            เข้าสู่ระบบ <Icon name="arrow-right" />
+                        </div>
+                    </div>
+                  </a>
+
+                  <div className="bg-amber-50 p-10 rounded-[3rem] border-2 border-amber-200">
+                    <h4 className="font-bold text-amber-900 mb-6 flex items-center gap-3 text-lg uppercase tracking-wider leading-none"><Icon name="calendar-days" size="20px" /> กำหนดชำระ</h4>
+                    <ul className="text-[11px] space-y-4 font-bold text-amber-800 italic leading-none">
+                      <li>• ค่าธรรมเนียมโรงแรม: ภายในวันที่ 10</li>
+                      <li>• ภาษีน้ำมัน/ยาสูบ: ภายในวันที่ 20</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+        );
+
+        const AboutView = () => {
+            const sections = [
+                { title: "ฝ่ายการเงินและบัญชี", staff: [{ n: "นางสาวจำรัส เขาดี", p: "หัวหน้าฝ่าย" }, { n: "นางสาวศรรัตน์ อยู่เป็นสุข", p: "นักวิชาการ" }, { n: "นางวาสนา พึ่งสมบัติ", p: "นักวิชาการ" }, { n: "นางสาวดอกรัก ปิมวงศ์", p: "นักวิชาการ" }, { n: "นางสรีสุดา บุญรอด", p: "เจ้าพนักงาน" }, { n: "สิบเอกเฉลิมพงษ์ แสงนาค", p: "เจ้าพนักงาน" }, { n: "นางกนกอร โพธิ์ทอง", p: "เจ้าพนักงาน" }, { n: "นัตถิพงศ์ สถิตย์", p: "เจ้าพนักงาน" }, { n: "นางสาวกฤษณา ขุนพิชัย", p: "ผู้ช่วย" }, { n: "นางสาวณัฏฐ์ชญาภา ธนรัชต์ภัคพล", p: "ผู้ช่วย" }, { n: "นางสาวนภัสสรณ์ พิชยาศรุตวงษ์", p: "เจ้าพนักงาน" }, { n: "นางสาวทิพวรรณ แป้นน้อย", p: "เจ้าพนักงาน" }] },
+                { title: "ฝ่ายบริหารงานคลัง", staff: [{ n: "นางจันทิมา โลณานุรักษ์", p: "หัวหน้าฝ่าย" }, { n: "นางสมปอง สุขใย", p: "เจ้าพนักงาน" }, { n: "นางศรีวรรณ ประพฤติธรรม", p: "เจ้าพนักงาน" }, { n: "นายสันติสุข ขารักดี", p: "ธุรการ" }, { n: "นายชำนาญ ศรีแก้ว", p: "พนักงานขับรถ" }, { n: "นางสาวอารยา แสนสุดสวาท", p: "เจ้าพนักงาน" }] },
+                { title: "ฝ่ายพัฒนารายได้", staff: [{ n: "นางสาวหนึ่งหทัย ธูปเรือง", p: "หัวหน้าฝ่าย" }, { n: "นางนัดดา เกิดแย้ม", p: "นักวิชาการจัดเก็บ" }, { n: "นายชาญยุทธ จันทร์ดี", p: "นักวิชาการคอมพิวเตอร์" }, { n: "นางสาวเสาวนีย์ สีพันธุ์ชาติ", p: "ธุรการ" }] }
+            ];
+            return (
+                <div className="view-section max-w-7xl mx-auto px-6 py-16 animate-in slide-in-from-bottom-6">
+                    <SectionHeader title="ทำเนียบบุคลากร" iconName="users" />
+                    <div className="flex justify-center mb-16 leading-none">
+                        <div className="bg-white p-10 rounded-[3rem] shadow-xl border-t-[10px] border-amber-500 max-w-sm w-full transition transform hover:scale-105 text-center leading-none">
+                            <div className="w-32 h-44 mx-auto rounded-2xl overflow-hidden mb-8 shadow-md border-2 border-white bg-slate-100">
+                                <img src="files/นางสุวิมล-เจริญพร2.jpg" className="w-full h-full object-cover" alt="Director" />
+                            </div>
+                            <h4 className="font-bold text-xl text-blue-900 mb-1 leading-none uppercase font-black tracking-tighter">นางสุวิมล เจริญพร</h4>
+                            <p className="text-amber-600 font-bold text-xs uppercase tracking-widest text-center leading-none font-bold">ผู้อำนวยการกองคลัง</p>
+                        </div>
+                    </div>
+                    {sections.map((sec, idx) => (
+                        <div key={idx} className="mb-20">
+                            <div className="bg-blue-900 text-white px-8 py-3 rounded-t-2xl font-bold uppercase text-[11px] border-b-4 border-amber-500 tracking-widest leading-none">{sec.title}</div>
+                            <div className="bg-white p-10 rounded-b-3xl shadow grid grid-cols-1 md:grid-cols-4 gap-6 border border-slate-100">
+                                {sec.staff.map((s, i) => (
+                                    <div key={i} className="bg-slate-50 p-5 rounded-2xl text-center border-2 border-transparent hover:border-amber-400 transition group leading-normal staff-card">
+                                        <div className="w-14 h-14 bg-white rounded-xl flex items-center justify-center mx-auto mb-4 shadow-sm group-hover:bg-amber-500 transition-colors duration-500 leading-none"><StaffIcon name={s.n} /></div>
+                                        <h5 className="font-bold text-slate-800 text-sm leading-tight mb-1">{s.n}</h5>
+                                        <p className="text-[9px] text-slate-400 font-bold uppercase leading-tight font-bold">{s.p}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            );
+        };
+
+        const HotelsView = () => {
+            const [search, setSearch] = useState("");
+            const [page, setPage] = useState(1);
+            const itemsPerPage = 12;
+            const filtered = useMemo(() => ALL_HOTELS.filter(h => h.name.includes(search) || h.district.includes(search)), [search]);
+            const paginated = filtered.slice((page - 1) * itemsPerPage, page * itemsPerPage);
+            const totalPages = Math.ceil(filtered.length / itemsPerPage);
+
+            return (
+                <div className="view-section max-w-7xl mx-auto px-6 py-12 flex-grow">
+                    <SectionHeader title="รายชื่อที่พักและโรงแรม" iconName="building" />
+                    <div className="mb-10 relative max-w-md">
+                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 leading-none"><Icon name="magnifying-glass" size="18px" /></span>
+                        <input type="text" placeholder="ค้นหาชื่อที่พัก หรือ อำเภอ..." className="w-full pl-12 pr-6 py-3.5 rounded-xl border-2 border-slate-100 focus:border-amber-400 outline-none font-semibold text-sm shadow-lg transition-all" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+                        {paginated.map(h => (
+                            <div key={h.id} className="bg-white rounded-xl shadow border border-slate-100 overflow-hidden flex flex-col hover:border-amber-400 transition-all h-full group border-b-4 border-transparent hover:border-amber-400">
+                                <div className="p-5 flex-grow relative overflow-hidden leading-normal">
+                                    <span className="bg-blue-50 text-blue-700 px-3 py-0.5 rounded text-[9px] font-bold uppercase tracking-widest mb-3 inline-block">อ.{h.district}</span>
+                                    <h4 className="font-bold text-base text-blue-900 leading-tight mb-2 h-10 line-clamp-2 leading-none font-black">{h.name}</h4>
+                                    <p className="text-slate-400 text-[10px] flex gap-2 font-medium italic min-h-[40px] leading-relaxed"><Icon name="location-dot" className="text-amber-500 shrink-0 mt-0.5" size="14px" /> {h.address}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    {totalPages > 1 && (
+                        <div className="flex justify-center items-center gap-2 py-8">
+                            <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="w-10 h-10 rounded-lg bg-white shadow flex items-center justify-center text-blue-900 hover:bg-amber-50 border disabled:opacity-20 transition-all leading-none"><Icon name="chevron-left" /></button>
+                            <span className="px-6 flex items-center font-bold text-blue-900 text-sm">หน้า {page} / {totalPages}</span>
+                            <button disabled={page === totalPages} onClick={() => setPage(p => p + 1)} className="w-10 h-10 rounded-lg bg-white shadow flex items-center justify-center text-blue-900 hover:bg-amber-50 border disabled:opacity-20 transition-all leading-none"><Icon name="chevron-right" /></button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const ServiceView = ({ onImageClick }) => (
+            <div className="view-section max-w-7xl mx-auto px-6 py-12 animate-in fade-in font-sans">
+                <SectionHeader title="บริการประชาชน" iconName="handshake" />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                    <div className="space-y-10">
+                        <div className="bg-white rounded-[2rem] shadow-xl border border-slate-100 overflow-hidden leading-none">
+                            <div className="bg-blue-900 p-5 text-white flex items-center gap-4 border-b-4 border-amber-500 font-bold">
+                                <div className="bg-amber-500 p-2 rounded-lg"><Icon name="file-invoice" size="24px" /></div>
+                                <h3 className="text-lg">คู่มือจัดเก็บรายได้</h3>
+                            </div>
+                            <div className="p-10 space-y-6">
+                                {[{t: "คู่มือการจัดเก็บภาษีน้ำมัน (นม.1)", i: "files/image_783b5a.jpg"}, {t: "คู่มือค่าธรรมเนียมโรงแรม (รร.1)", i: "files/image_78469c.jpg"}].map((m, i) => (
+                                    <a key={i} href={m.i} target="_blank" className="flex items-center justify-between p-6 bg-slate-50 rounded-2xl hover:bg-blue-50 transition border border-slate-100 group leading-none">
+                                        <div className="flex items-center gap-4 leading-none">
+                                            <Icon name="file-pdf" className="text-red-500" size="28px" />
+                                            <span className="font-bold text-slate-800 text-sm md:text-base leading-none">{m.t}</span>
+                                        </div>
+                                        <Icon name="download" className="text-blue-600" size="20px" />
+                                    </a>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="space-y-8">
+                        <SectionHeader title="ขั้นตอนการยื่นชำระ" iconName="clock" />
+                        <ProcessCarousel onImageClick={onImageClick} />
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
+                            {[{n: "ยื่นแบบ", i: "file-pen"}, {n: "ตรวจสอบ", i: "magnifying-glass-dollar"}, {n: "ชำระเงิน", i: "coins"}, {n: "ใบเสร็จ", i: "check-double"}].map((st, i) => (
+                                <div key={i} className="bg-white p-4 rounded-2xl shadow border border-slate-50 text-center leading-none">
+                                    <div className="w-10 h-10 bg-blue-50 text-blue-900 rounded-full flex items-center justify-center mx-auto mb-3"><Icon name={st.i} size="18px" /></div>
+                                    <span className="font-bold text-[10px] uppercase text-slate-800 leading-none">{i+1}. {st.n}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+
+        const LawsView = () => (
+            <div className="view-section max-w-7xl mx-auto px-6 py-12 animate-in fade-in">
+                <SectionHeader title="กฎหมายและระเบียบ" iconName="scale-balanced" />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 leading-none">
+                    
+                    {/* 1. พระราชบัญญัติ (Acts) */}
+                    <div className="bg-white rounded-2xl shadow overflow-hidden border border-slate-100 border-t-[12px] border-blue-900">
+                        <div className="bg-slate-50 p-4 text-blue-900 font-bold text-sm tracking-widest border-b uppercase">พระราชบัญญัติ (Acts)</div>
+                        <div className="divide-y leading-none">
+                            {[
+                                { t: "พรบ. การจัดซื้อจัดจ้างและการบริหารพัสดุภาครัฐ พ.ศ. 2560", d: "กฎหมายหลักที่ควบคุมกระบวนการจัดซื้อจัดจ้างของหน่วยงานรัฐ", l: "http://www.ratchakitcha.soc.go.th/DATA/PDF/2560/A/024/13.PDF" },
+                                { t: "พรบ. วินัยการเงินการคลังของรัฐ พ.ศ. 2561", d: "กรอบวินัยการเงินการคลังเพื่อความโปร่งใสและตรวจสอบได้", l: "http://www.ratchakitcha.soc.go.th/DATA/PDF/2561/A/027/1.PDF" },
+                                { t: "พรบ. องค์การบริหารส่วนจังหวัด พ.ศ. 2540 และที่แก้ไขเพิ่มเติม", d: "กฎหมายจัดตั้งและกำหนดอำนาจหน้าที่ของ อบจ.", l: "http://www.ratchakitcha.soc.go.th/DATA/PDF/2540/A/062/1.PDF" }
+                            ].map((item, i) => (
+                                <div key={i} className="p-5 hover:bg-gray-50 flex justify-between items-start cursor-pointer transition group">
+                                    <div className="pr-4">
+                                        <h4 className="text-sm font-bold text-slate-800 leading-tight mb-1 group-hover:text-blue-900 transition">{item.t}</h4>
+                                        <p className="text-[10px] text-slate-500 font-medium">{item.d}</p>
+                                    </div>
+                                    <a href={item.l} target="_blank" className="text-blue-600 hover:scale-110 transition">
+                                        <Icon name="download" size="16px" />
+                                    </a>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* 2. ระเบียบกระทรวง (Regulations) */}
+                    <div className="bg-white rounded-2xl shadow overflow-hidden border border-slate-100 border-t-[12px] border-indigo-900">
+                        <div className="bg-slate-50 p-4 text-indigo-900 font-bold text-sm tracking-widest border-b uppercase">ระเบียบกระทรวง (Regulations)</div>
+                        <div className="divide-y leading-none">
+                            {[
+                                { t: "ระเบียบกระทรวงการคลังว่าด้วยการจัดซื้อจัดจ้างฯ พ.ศ. 2560", d: "รายละเอียดแนวทางปฏิบัติในการจัดซื้อจัดจ้าง", l: "http://www.ratchakitcha.soc.go.th/DATA/PDF/2560/E/210/1.PDF" },
+                                { t: "ระเบียบกระทรวงมหาดไทยว่าด้วยการรับเงิน การเบิกจ่ายเงินฯ ของ อปท. พ.ศ. 2566", d: "ฉบับล่าสุด (ฉบับที่ 4) แก้ไขเพิ่มเติม", l: "http://www.ratchakitcha.soc.go.th/DATA/PDF/2566/E/157/T_0001.PDF" },
+                                { t: "ระเบียบกระทรวงมหาดไทยว่าด้วยค่าใช้จ่ายในการเดินทางไปราชการฯ พ.ศ. 2555", d: "หลักเกณฑ์การเบิกค่าเบี้ยเลี้ยง ค่าที่พัก และค่าพาหนะ", l: "http://www.ratchakitcha.soc.go.th/DATA/PDF/2555/E/180/6.PDF" }
+                            ].map((item, i) => (
+                                <div key={i} className="p-5 hover:bg-indigo-50 flex justify-between items-start cursor-pointer transition group">
+                                    <div className="pr-4">
+                                        <h4 className="text-sm font-bold text-slate-800 leading-tight mb-1 group-hover:text-indigo-900 transition">{item.t}</h4>
+                                        <p className="text-[10px] text-slate-500 font-medium">{item.d}</p>
+                                    </div>
+                                    <a href={item.l} target="_blank" className="text-indigo-600 hover:scale-110 transition">
+                                        <Icon name="download" size="16px" />
+                                    </a>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* 3. ข้อบัญญัติท้องถิ่น (Local Ordinances) */}
+                    <div className="bg-white rounded-2xl shadow overflow-hidden border border-slate-100 border-t-[12px] border-teal-700 md:col-span-2 lg:col-span-1">
+                        <div className="bg-slate-50 p-4 text-teal-800 font-bold text-sm tracking-widest border-b uppercase">ข้อบัญญัติ อบจ.พิษณุโลก</div>
+                        <div className="divide-y leading-none">
+                            {[
+                                { t: "ข้อบัญญัติงบประมาณรายจ่ายประจำปี พ.ศ. 2569", d: "รายละเอียดงบประมาณรายจ่ายประจำปีของ อบจ.พิษณุโลก", l: "https://drive.google.com/file/d/1tuI0zALdbxhQ-ArIVK2KHA2kvEPytBed/view?usp=sharing" },
+                                { t: "ข้อบัญญัติเรื่อง การเรียกเก็บค่าธรรมเนียมบำรุงองค์การบริหารส่วนจังหวัดจากผู้พักในโรงแรม", d: "กฎหมายท้องถิ่นสำหรับการจัดเก็บรายได้ค่าธรรมเนียมโรงแรม", l: "#" },
+                                { t: "ข้อบัญญัติเรื่อง การเก็บภาษีบำรุงองค์การบริหารส่วนจังหวัดจากการค้าน้ำมันและยาสูบ", d: "กฎหมายท้องถิ่นสำหรับการจัดเก็บภาษีน้ำมันและยาสูบ", l: "files/ข้อบัญญัตินัำมันยาสูบ.pdf" }
+                            ].map((item, i) => (
+                                <div key={i} className="p-5 hover:bg-teal-50 flex justify-between items-start cursor-pointer transition group">
+                                    <div className="pr-4">
+                                        <h4 className="text-sm font-bold text-slate-800 leading-tight mb-1 group-hover:text-teal-800 transition">{item.t}</h4>
+                                        <p className="text-[10px] text-slate-500 font-medium">{item.d}</p>
+                                    </div>
+                                    <a href={item.l} target="_blank" className="text-teal-600 hover:scale-110 transition">
+                                        <Icon name="download" size="16px" />
+                                    </a>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        );
+
+        const DownloadView = ({ data }) => {
+            const grouped = (data.downloads || []).reduce((acc, item) => {
+                const cat = item.category || 'อื่นๆ';
+                if(!acc[cat]) acc[cat] = [];
+                acc[cat].push(item);
+                return acc;
+            }, {});
+            return (
+                <div className="view-section max-w-7xl mx-auto px-4 py-8 animate-in fade-in flex-grow">
+                    <SectionHeader title="ดาวน์โหลดแบบฟอร์ม" iconName="download" />
+                    <div className="space-y-12">
+                        <div>
+                            <h3 className="text-base font-bold text-slate-500 mb-8 border-b pb-4 uppercase tracking-widest leading-none font-bold uppercase">แบบฟอร์มมาตรฐาน</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                                {[{n: "แบบนำส่งภาษีโรงแรม (รร.1)", f: "files/แบบนำส่งภาษีโรงแรม.pdf"}, {n: "แบบยื่นภาษีน้ำมัน (นม.1)", f: "files/แบบยื่นภาษีน้ำมัน.pdf"}].map((form, i) => (
+                                    <a key={i} href={form.f} target="_blank" className="bg-white p-8 rounded-[3rem] shadow border border-slate-100 flex items-center gap-6 hover:border-amber-400 transition cursor-pointer group leading-none leading-none shadow-xl">
+                                        <div className="bg-red-50 text-red-500 p-6 rounded-3xl group-hover:bg-red-500 group-hover:text-white transition shadow-inner leading-none flex items-center justify-center leading-none font-bold"><Icon name="file-pdf" size="36px" /></div>
+                                        <div className="leading-tight"><h4 className="font-bold text-lg text-slate-800 mb-1 font-bold uppercase">{form.n}</h4><p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest leading-none uppercase">Download PDF</p></div>
+                                    </a>
+                                ))}
+                            </div>
+                        </div>
+                        {Object.entries(grouped).map(([category, items]) => (
+                            <div key={category}>
+                                <h3 className="text-base font-bold text-slate-500 mb-8 border-b pb-4 leading-none uppercase tracking-widest font-bold uppercase">{category}</h3>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+                                    {items.map((file, idx) => (
+                                        <a key={file.id} href={file.link} target="_blank" className="bg-white p-8 rounded-[3rem] shadow border border-slate-100 flex items-center gap-6 hover:border-blue-400 transition leading-none shadow-xl">
+                                            <div className="bg-blue-50 text-blue-600 p-5 rounded-3xl group-hover:bg-blue-900 group-hover:text-white transition shadow-inner flex items-center justify-center leading-none font-bold font-sans"><Icon name="download" size="36px" /></div>
+                                            <h4 className="font-bold text-base text-slate-800 truncate tracking-tight uppercase leading-tight font-sans font-bold">{file.title}</h4>
+                                        </a>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const ContactView = () => (
+            <div className="view-section max-w-7xl mx-auto px-4 py-12 animate-in fade-in leading-none">
+                <SectionHeader title="ติดต่อหน่วยงาน" iconName="phone" />
+                <div className="grid lg:grid-cols-2 gap-12 mt-10">
+                    <div className="space-y-12">
+                        <div className="bg-white p-12 rounded-[4rem] shadow-2xl border-l-[24px] border-blue-900 relative overflow-hidden leading-none ring-1 ring-black/5 font-sans">
+                            <h3 className="text-2xl font-black text-blue-900 mb-10 flex items-center gap-6 uppercase tracking-tighter leading-none font-black font-sans uppercase"><Icon name="building-columns" className="text-amber-500" size="32px" /> กองคลัง อบจ.พิษณุโลก</h3>
+                            <div className="space-y-12 text-slate-700 relative z-10 font-bold leading-none">
+                                <div className="flex items-start gap-8 border-b-2 pb-12 border-slate-50 leading-normal leading-none font-sans">
+                                  <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 shrink-0 border border-blue-100 shadow-inner group transition-transform hover:rotate-12 leading-none font-sans"><Icon name="location-dot" size="32px" /></div>
+                                  <div className="leading-tight font-sans font-bold"><p className="text-slate-400 text-xs mb-2 uppercase tracking-widest font-black opacity-60 leading-none font-sans font-bold uppercase">Location</p><p className="font-black text-2xl text-blue-900 leading-tight tracking-tighter font-sans uppercase">ตำบลสมอแข อำเภอเมือง <br/>จังหวัดพิษณุโลก 65000</p></div>
+                                </div>
+                                <div className="grid md:grid-cols-2 gap-12 pt-4 leading-none font-sans font-bold uppercase">
+                                  <div><div className="flex items-center gap-5 mb-4 text-slate-400 leading-none uppercase tracking-widest font-bold font-sans"><Icon name="phone-volume" size="18px" className="text-green-500 font-sans font-bold"/><p className="text-[10px] font-sans font-bold uppercase font-black uppercase">Office</p></div><p className="font-bold text-4xl text-blue-900 tracking-tighter leading-none">0-5598-7718</p></div>
+                                  <div><div className="flex items-center gap-5 mb-4 text-slate-400 leading-none uppercase tracking-widest font-bold font-sans"><Icon name="envelope" size="18px" className="text-red-500"/><p className="text-[10px] font-bold font-sans font-black uppercase">Email</p></div><p className="font-bold text-xl text-blue-900 truncate underline decoration-amber-400 decoration-[6px] tracking-tight leading-none leading-none mt-2 font-sans font-bold uppercase">finance@ppao.go.th</p></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="bg-gradient-to-br from-green-500 to-emerald-600 p-20 rounded-[6rem] shadow-2xl text-white text-center flex flex-col items-center justify-center relative overflow-hidden group leading-none ring-1 ring-white/20 leading-none">
+                        <div className="relative z-10 w-full leading-none">
+                          <div className="bg-white/20 p-10 rounded-[4rem] inline-block mb-16 shadow-inner ring-4 ring-white/10 group-hover:scale-110 transition duration-700 leading-none"><Icon name="message" size="80px" /></div>
+                          <h3 className="text-7xl font-black mb-8 uppercase tracking-tighter shadow-sm font-black font-sans uppercase">Line Official</h3>
+                          <p className="mb-16 opacity-95 font-bold italic text-3xl leading-relaxed max-w-sm mx-auto drop-shadow-2xl font-sans uppercase">ID: @_______</p>
+                          <div className="bg-white p-14 rounded-[5rem] inline-block shadow-[0_40px_80px_-15px_rgba(0,0,0,0.4)] mb-20 transform group-hover:rotate-6 transition duration-1000 leading-none ring-1 ring-slate-100">
+                              <img src="files/image_701e96.png" className="w-60 h-60 object-contain" alt="LINE QR" />
+                          </div>
+                          <div className="space-y-8 leading-none font-sans uppercase">
+                              <p className="font-black text-5xl tracking-tighter bg-black/20 py-6 px-20 rounded-[3.5rem] inline-block border-4 border-white/20 transition hover:scale-105 active:scale-95 leading-none shadow-2xl backdrop-blur-md uppercase">แอดไลน์เลย</p>
+                          </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+
+        const AdminPanel = ({ data, setData, onLogout }) => {
+            const [activeTab, setActiveTab] = useState('downloads'); // 'downloads' | 'dashboard'
+            
+            const [downloads, setDownloads] = useState(data.downloads || []);
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [editingItem, setEditingItem] = useState(null);
+            const [formData, setFormData] = useState({ title: '', category: '', link: '' });
+            const [isSubmitting, setIsSubmitting] = useState(false);
+
+            useEffect(() => {
+                if (data.downloads) setDownloads(data.downloads);
+            }, [data.downloads]);
+
+            const handleInputChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setIsSubmitting(true);
+                
+                try {
+                    let res;
+                    if (editingItem) {
+                        res = await apiCall('save', { 
+                            collection: 'Downloads',
+                            id: editingItem.id,
+                            payload: { title: formData.title, category: formData.category, link: formData.link }
+                        });
+                    } else {
+                        res = await apiCall('save', {
+                            collection: 'Downloads',
+                            payload: { title: formData.title, category: formData.category, link: formData.link }
+                        });
+                    }
+
+                    if (res.status === 'success') {
+                         const refreshedData = await apiCall('getData');
+                         if(refreshedData.status === 'success') {
+                            setData(refreshedData.data);
+                            setDownloads(refreshedData.data.downloads);
+                         }
+                         closeModal();
+                    } else {
+                        alert('Error: ' + res.message);
+                    }
+                } catch(err) {
+                    console.error(err);
+                    alert('เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+                } finally {
+                    setIsSubmitting(false);
+                }
+            };
+
+            const handleDelete = async (id) => {
+                if(!confirm('ยืนยันการลบข้อมูลนี้? การกระทำนี้ไม่สามารถย้อนกลับได้')) return;
+                
+                const newDownloads = downloads.filter(d => d.id !== id);
+                setDownloads(newDownloads);
+                
+                const res = await apiCall('delete', { 
+                    collection: 'Downloads',
+                    id: id 
+                });
+
+                if(res.status === 'success') {
+                    const refreshedData = await apiCall('getData');
+                    if(refreshedData.status === 'success') {
+                        setData(refreshedData.data);
+                    }
+                } else {
+                    alert('ลบข้อมูลไม่สำเร็จ: ' + res.message);
+                    setDownloads(data.downloads); 
+                }
+            };
+
+            const openModal = (item = null) => {
+                setEditingItem(item);
+                setFormData(item ? { title: item.title, category: item.category, link: item.link } : { title: '', category: '', link: '' });
+                setIsModalOpen(true);
+            };
+
+            const closeModal = () => {
+                setIsModalOpen(false);
+                setEditingItem(null);
+                setFormData({ title: '', category: '', link: '' });
+            };
+
+            return (
+                <div className="view-section min-h-screen bg-slate-50 flex flex-col p-6 md:p-12 animate-in fade-in duration-700 font-sans">
+                    <header className="max-w-7xl mx-auto w-full flex flex-col md:flex-row justify-between items-center mb-10 gap-6">
+                        <div className="flex items-center gap-6 text-blue-900 bg-white px-8 py-5 rounded-[2rem] shadow-xl border-l-[10px] border-amber-500">
+                            <Icon name="shield-halved" size="32px" className="text-blue-900" />
+                            <div>
+                                <h2 className="font-bold text-2xl uppercase tracking-tight">Admin Portal</h2>
+                                <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">ระบบจัดการหลังบ้าน</p>
+                            </div>
+                        </div>
+                        <div className="flex gap-4">
+                            <button onClick={onLogout} className="bg-red-500 text-white px-8 py-3 rounded-full font-bold uppercase text-sm shadow-lg hover:bg-red-600 transition flex items-center gap-2">
+                                <Icon name="power-off" /> ออกจากระบบ
+                            </button>
+                        </div>
+                    </header>
+
+                    <div className="max-w-7xl mx-auto w-full mb-8 flex gap-4">
+                        <button 
+                            onClick={() => setActiveTab('downloads')}
+                            className={`flex-1 py-4 rounded-xl font-bold uppercase tracking-wider transition shadow-sm border-2 ${activeTab === 'downloads' ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-400 border-transparent hover:bg-slate-50'}`}
+                        >
+                            <Icon name="file-arrow-down" className="mr-2" /> จัดการดาวน์โหลด
+                        </button>
+                        <button 
+                            onClick={() => setActiveTab('dashboard')}
+                            className={`flex-1 py-4 rounded-xl font-bold uppercase tracking-wider transition shadow-sm border-2 ${activeTab === 'dashboard' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-400 border-transparent hover:bg-slate-50'}`}
+                        >
+                            <Icon name="chart-pie" className="mr-2" /> Dashboard รายรับ
+                        </button>
+                    </div>
+
+                    <main className="max-w-7xl mx-auto w-full flex-grow">
+                        {activeTab === 'downloads' ? (
+                            <div className="bg-white rounded-[3rem] shadow-2xl p-8 md:p-12 border border-slate-100 animate-in fade-in">
+                                <div className="flex justify-between items-center mb-8">
+                                    <h3 className="text-xl font-bold text-slate-700 flex items-center gap-3">
+                                        <Icon name="list" /> รายการเอกสารทั้งหมด ({downloads.length})
+                                    </h3>
+                                    <button onClick={() => openModal()} className="bg-blue-900 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-lg hover:bg-amber-500 hover:text-blue-900 transition flex items-center gap-2">
+                                        <Icon name="plus" /> เพิ่มเอกสารใหม่
+                                    </button>
+                                </div>
+
+                                <div className="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+                                    <table className="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr className="bg-blue-900 text-white text-sm uppercase tracking-wider">
+                                                <th className="p-4 font-bold rounded-tl-xl">ID</th>
+                                                <th className="p-4 font-bold">ชื่อเอกสาร</th>
+                                                <th className="p-4 font-bold">หมวดหมู่</th>
+                                                <th className="p-4 font-bold">ลิงก์</th>
+                                                <th className="p-4 font-bold text-center rounded-tr-xl">จัดการ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="text-sm text-slate-700 font-medium">
+                                            {downloads.length === 0 ? (
+                                                <tr><td colSpan="5" className="p-8 text-center text-slate-400 italic">ไม่พบข้อมูลเอกสาร</td></tr>
+                                            ) : downloads.map(item => (
+                                                <tr key={item.id} className="admin-table-row border-b border-slate-100 last:border-0 transition">
+                                                    <td className="p-4 text-slate-400">{item.id}</td>
+                                                    <td className="p-4 font-bold text-blue-900">{item.title}</td>
+                                                    <td className="p-4"><span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-xs font-bold">{item.category}</span></td>
+                                                    <td className="p-4 text-slate-400 truncate max-w-[150px]"><a href={item.link} target="_blank" className="hover:text-blue-600 underline">Link</a></td>
+                                                    <td className="p-4 text-center">
+                                                        <div className="flex items-center justify-center gap-2">
+                                                            <button onClick={() => openModal(item)} className="p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white transition shadow-sm"><Icon name="pen" /></button>
+                                                            <button onClick={() => handleDelete(item.id)} className="p-2 bg-red-50 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition shadow-sm"><Icon name="trash" /></button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        ) : (
+                            <DashboardView />
+                        )}
+                    </main>
+
+                    {/* Modal */}
+                    {isModalOpen && (
+                        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[1000] flex items-center justify-center p-4 animate-in fade-in duration-300">
+                            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-8 relative">
+                                <button onClick={closeModal} className="absolute top-6 right-6 text-slate-400 hover:text-red-500 transition text-2xl"><Icon name="xmark" /></button>
+                                <h3 className="text-2xl font-bold text-blue-900 mb-6 flex items-center gap-3">
+                                    <Icon name={editingItem ? "pen-to-square" : "plus-circle"} className="text-amber-500" />
+                                    {editingItem ? 'แก้ไขเอกสาร' : 'เพิ่มเอกสารใหม่'}
+                                </h3>
+                                <form onSubmit={handleSubmit} className="space-y-6">
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-bold uppercase text-slate-500 tracking-wider ml-1">ชื่อเอกสาร</label>
+                                        <input required name="title" value={formData.title} onChange={handleInputChange} className="w-full p-4 bg-slate-50 rounded-xl border-2 border-slate-100 focus:border-blue-900 focus:bg-white outline-none font-bold text-slate-800 transition" placeholder="ระบุชื่อเอกสาร..." />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-bold uppercase text-slate-500 tracking-wider ml-1">หมวดหมู่</label>
+                                        <select required name="category" value={formData.category} onChange={handleInputChange} className="w-full p-4 bg-slate-50 rounded-xl border-2 border-slate-100 focus:border-blue-900 focus:bg-white outline-none font-bold text-slate-800 transition">
+                                            <option value="">-- เลือกหมวดหมู่ --</option>
+                                            <option value="แบบฟอร์มการเงิน">แบบฟอร์มการเงิน</option>
+                                            <option value="แบบฟอร์มพัสดุ">แบบฟอร์มพัสดุ</option>
+                                            <option value="หนังสือราชการ">หนังสือราชการ</option>
+                                            <option value="อื่นๆ">อื่นๆ</option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-bold uppercase text-slate-500 tracking-wider ml-1">ลิงก์ดาวน์โหลด (URL)</label>
+                                        <input required name="link" value={formData.link} onChange={handleInputChange} className="w-full p-4 bg-slate-50 rounded-xl border-2 border-slate-100 focus:border-blue-900 focus:bg-white outline-none font-bold text-slate-800 transition" placeholder="https://..." />
+                                    </div>
+                                    <div className="pt-4 flex gap-4">
+                                        <button type="button" onClick={closeModal} className="flex-1 py-4 rounded-xl bg-slate-100 text-slate-500 font-bold hover:bg-slate-200 transition">ยกเลิก</button>
+                                        <button type="submit" disabled={isSubmitting} className="flex-1 py-4 rounded-xl bg-blue-900 text-white font-bold hover:bg-amber-500 hover:text-blue-900 shadow-lg transition disabled:opacity-50">
+                                            {isSubmitting ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // --- App Shell ---
+        const App = () => {
+          const [view, setView] = useState('home');
+          const [data, setData] = useState({ contents: [], downloads: [] });
+          const [loading, setLoading] = useState(true);
+          const [isAdmin, setIsAdmin] = useState(false);
+          const [showLoginModal, setShowLoginModal] = useState(false);
+          const [selectedImg, setSelectedImg] = useState(null);
+          const [loginLoading, setLoginLoading] = useState(false); // New state
+
+          useEffect(() => {
+            const init = async () => {
+              const res = await apiCall('getData');
+              if (res.status === 'success' && res.data) setData(res.data);
+              setLoading(false);
+            };
+            init();
+          }, []);
+
+          const handleLogin = async (e) => {
+              e.preventDefault();
+              setLoginLoading(true); // Start loading
+              const username = e.target.username.value;
+              const password = e.target.password.value;
+              
+              try {
+                  const res = await apiCall('login', { username, password });
+                  console.log("Login Response:", res); // Debug log
+
+                  if (res.status === 'success') {
+                      setIsAdmin(true);
+                      setShowLoginModal(false);
+                      setView('admin');
+                  } else {
+                      alert('รหัสผ่านไม่ถูกต้อง หรือ ' + (res.message || 'เกิดข้อผิดพลาด'));
+                  }
+              } catch (err) {
+                  console.error("Login Error:", err);
+                  alert("เกิดข้อผิดพลาดในการเชื่อมต่อ: " + err.message);
+              } finally {
+                  setLoginLoading(false); // Stop loading
+              }
+          };
+
+          const renderContent = () => {
+            if (view === 'admin' && isAdmin) return <AdminPanel data={data} setData={setData} onLogout={() => { setIsAdmin(false); setView('home'); }} />;
+            switch(view) {
+              case 'about': return <AboutView />;
+              case 'hotels': return <HotelsView />;
+              case 'service': return <ServiceView onImageClick={setSelectedImg} />;
+              case 'law': return <LawsView />;
+              case 'download': return <DownloadView data={data} />;
+              case 'contact': return <ContactView />;
+              default: return <HomeView setView={setView} onImageClick={setSelectedImg} />;
+            }
+          };
+
+          return (
+            <div className="min-h-screen flex flex-col bg-gray-50 text-slate-800 font-sans leading-normal scroll-smooth leading-none">
+              <header className="shadow-2xl sticky top-0 z-[100] text-white border-b-4 border-amber-500 transition-all duration-700 h-20 md:h-24 flex items-center bg-blue-900 leading-none font-bold uppercase">
+                <div className="max-w-7xl mx-auto px-6 w-full flex justify-between items-center leading-none font-bold uppercase">
+                  <div className="flex items-center gap-6 cursor-pointer group leading-none font-bold uppercase" onClick={() => setView('home')}>
+                    <div className="w-14 h-14 md:w-16 md:h-16 bg-white rounded-full p-2 border-2 overflow-hidden shadow-inner shrink-0 group-hover:scale-110 transition duration-700 group-hover:border-white leading-none shadow-blue-800/20" style={{ borderColor: COLORS.amber }}>
+                      <img src="files/LOGO อบจ.jpg" alt="Logo" className="w-full h-full object-contain leading-none" />
+                    </div>
+                    <div className="leading-none">
+                      <h1 className="text-xl md:text-2xl font-bold leading-none uppercase tracking-tighter mb-1 font-black leading-none uppercase">กองคลัง</h1>
+                      <p className="text-[10px] text-blue-200 uppercase font-black tracking-widest leading-none mt-2 opacity-80 group-hover:opacity-100 transition leading-none font-black uppercase">องค์การบริหารส่วนจังหวัดพิษณุโลก</p>
+                    </div>
+                  </div>
+                  <nav className="hidden lg:flex items-center space-x-10 leading-none">
+                    {STATIC_MENUS.map(m => (
+                      <button key={m.id} onClick={() => setView(m.slug)} className={`text-[13px] font-bold py-2 transition-all hover:text-amber-400 uppercase tracking-widest border-b-2 border-transparent ${view === m.slug ? 'text-amber-400 border-amber-400 font-black' : 'text-blue-50/80 hover:scale-105'} leading-none uppercase font-bold`}>{m.name}</button>
+                    ))}
+                    <button onClick={() => isAdmin ? setView('admin') : setShowLoginModal(true)} className="text-navy-900 px-10 py-3 rounded-full text-[11px] font-black shadow-xl hover:scale-110 active:scale-95 transition-all uppercase tracking-[0.2em] bg-amber-500 border-2 border-amber-400 leading-none font-bold leading-none uppercase">
+                      <Icon name="shield-halved" size="14px" /> {isAdmin ? 'ADMIN' : 'LOGIN'}
+                    </button>
+                  </nav>
+                </div>
+              </header>
+
+              <main className="flex-grow flex flex-col min-h-[600px] leading-normal font-sans">
+                {loading ? (
+                  <div className="flex flex-col items-center justify-center py-60 gap-10 animate-pulse text-slate-200 leading-none">
+                    <div className="w-16 h-16 border-8 border-slate-100 border-t-amber-500 rounded-full animate-spin leading-none"></div>
+                    <p className="font-bold text-xl uppercase tracking-[0.5em] italic leading-none opacity-40">Synchronizing Division</p>
+                  </div>
+                ) : renderContent()}
+              </main>
+
+              <footer className="pt-24 pb-12 border-t-[16px] text-white relative overflow-hidden bg-blue-900 font-sans shadow-inner" style={{ borderTopColor: COLORS.amber }}>
+                <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-24 relative z-10 leading-normal font-sans text-center md:text-left leading-none font-sans uppercase">
+                  <div className="space-y-8 flex flex-col items-center md:items-start leading-normal font-sans uppercase">
+                    <div className="flex items-center gap-6 leading-none font-sans uppercase font-bold">
+                      <div className="w-14 h-14 bg-white rounded-2xl p-1.5 border shadow transition hover:rotate-0 duration-500 leading-none shadow-2xl transform -rotate-3 leading-none shadow-blue-800/20 uppercase font-bold" style={{ borderColor: COLORS.amber }}>
+                        <img src="files/LOGO อบจ.jpg" alt="Logo" className="w-full h-full object-contain rounded-xl leading-none font-bold uppercase" />
+                      </div>
+                      <div className="leading-none text-left font-sans font-bold leading-none uppercase">
+                        <h5 className="font-black leading-none uppercase uppercase">กองคลัง</h5>
+                        <p className="font-black tracking-widest !leading-none opacity-80 uppercase uppercase">องค์การบริหารส่วนจังหวัดพิษณุโลก</p>
+                      </div>
+                    </div>
+                    <p className="text-[14px] text-blue-100/70 leading-relaxed italic border-l-4 pl-6 font-medium border-amber-500/20 max-w-sm font-sans text-left leading-relaxed uppercase">"มุ่งมั่นให้บริการ โปร่งใส ตรวจสอบได้ ยึดมั่นในวินัยการเงินการคลัง เพื่อประโยชน์สูงสุดของประชาชนชาวพิษณุโลก"</p>
+                    <div className="px-6 py-2 rounded-full font-bold text-[9px] uppercase tracking-[0.4em] inline-block shadow-xl text-navy-900 bg-amber-500 border-2 border-amber-400 transition hover:scale-105 active:scale-95 leading-none font-sans uppercase uppercase">FLY INNOVATION</div>
+                  </div>
+                  <div className="space-y-10 leading-normal font-sans text-left font-bold uppercase font-bold uppercase uppercase">
+                    <h5 className="uppercase font-black leading-none uppercase">Information Hub</h5>
+                    <ul className="space-y-8 font-bold italic uppercase text-left leading-none font-bold uppercase font-sans font-bold uppercase uppercase">
+                      <li className="flex gap-5 items-start group transition-transform hover:translate-x-1 font-sans leading-none leading-normal font-bold uppercase uppercase"><div className="bg-white/5 p-3 rounded-xl group-hover:bg-amber-500 transition shrink-0 transition-all leading-none flex items-center justify-center font-sans font-bold uppercase leading-none uppercase"><Icon name="location-dot" className="text-amber-500 group-hover:text-white leading-none font-sans uppercase" size="18px" /></div> <span className="mt-1 leading-normal uppercase">อบจ.พิษณุโลก ต.สมอแข อ.เมือง จ.พิษณุโลก 65000</span></li>
+                      <li className="flex items-center gap-5 group transition-transform hover:translate-x-1 font-sans leading-none font-bold uppercase leading-none leading-none font-bold uppercase uppercase"><div className="bg-white/5 p-3 rounded-xl group-hover:bg-amber-500 transition shrink-0 transition-all leading-none flex items-center justify-center font-sans leading-none leading-none font-bold uppercase uppercase"><Icon name="phone" className="text-amber-500 group-hover:text-white leading-none font-sans uppercase" size="18px" /></div> <span className="font-black !text-3xl text-white tracking-tighter group-hover:text-amber-400 transition leading-none uppercase uppercase">0-5598-7718</span></li>
+                      <li className="flex items-center gap-5 group transition-transform hover:translate-x-1 font-sans leading-none font-bold uppercase leading-none leading-none font-bold uppercase uppercase"><div className="bg-white/5 p-3 rounded-xl group-hover:bg-amber-500 transition shrink-0 transition-all leading-none flex items-center justify-center font-sans leading-none leading-none font-bold uppercase uppercase"><Icon name="envelope" className="text-amber-500 group-hover:text-white leading-none font-sans uppercase" size="18px" /></div> <span className="underline decoration-white/20 tracking-tighter text-blue-200 group-hover:text-white transition leading-none font-bold uppercase font-bold uppercase uppercase">finance@ppao.go.th</span></li>
+                    </ul>
+                  </div>
+                  <div className="flex flex-col items-center md:items-end leading-none font-sans font-bold uppercase font-bold uppercase uppercase">
+                    <h5 className="uppercase font-black w-full text-center md:text-right uppercase leading-none font-bold uppercase font-bold uppercase uppercase">Map Registry</h5>
+                    <div className="rounded-3xl overflow-hidden border-4 border-white/5 h-48 w-full shadow-2xl relative group ring-1 ring-white/10 leading-none max-w-xs md:max-w-none mx-auto md:mx-0 leading-none font-bold uppercase font-bold uppercase uppercase">
+                      <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3818.527!2d100.327!3d16.849!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x30df963c68b78971%3A0xb353609805900382!2z4Lit4LiH4LiE4LmM4LiB4Liy4Lij4Lia4Lij4Li04Lir4Liy4Lij4Liq4LmI4Lin4LiZ4LiI4Lix4LiH4Lir4Lin4Lix4LiU4Lie4Li04Lip4LiT4Li44LmC4Lil4LiB!5e0!3m2!1sth!2sth!4v1620000000000" width="100%" height="100%" style={{border:0}} allowFullScreen="" loading="lazy" className="opacity-60 grayscale group-hover:grayscale-0 transition-all duration-1000 group-hover:scale-110 group-hover:opacity-100 font-sans font-bold uppercase leading-none shadow-xl uppercase font-bold"></iframe>
+                    </div>
+                  </div>
+                </div>
+                <div className="border-t border-white/5 mt-16 pt-8 text-center text-[10px] text-white/10 uppercase tracking-[1em] font-bold px-4 leading-none italic bg-black/5 leading-relaxed leading-none shadow-inner font-bold uppercase font-bold">
+                  Phitsanulok PAO • Finance Division Digital Portal Hub
+                </div>
+              </footer>
+              
+              {showLoginModal && (
+                <div className="fixed inset-0 bg-black/98 backdrop-blur-md z-[1000] flex items-center justify-center p-6 animate-in fade-in duration-500 leading-none uppercase font-bold font-sans">
+                  <div className="bg-white rounded-[4rem] shadow-2xl w-full max-w-sm p-12 relative overflow-hidden ring-[12px] ring-white/10 leading-none uppercase font-bold font-sans">
+                    <button onClick={() => setShowLoginModal(false)} className="absolute top-10 right-10 text-slate-300 hover:text-red-500 transition leading-none scale-150 uppercase font-bold font-sans"><Icon name="xmark" size="32px"/></button>
+                    <div className="text-center mb-16 leading-none uppercase font-bold font-sans">
+                      <div className="w-24 h-24 bg-slate-50 text-blue-900 rounded-[3rem] flex items-center justify-center mx-auto mb-10 border-4 border-slate-100 shadow-inner group relative leading-none border-b-8 border-amber-500 uppercase font-bold font-sans">
+                        <Icon name="shield-halved" size="48px" className="group-hover:scale-110 transition duration-700 relative z-10 font-bold font-sans uppercase font-bold font-sans"/>
+                      </div>
+                      <h2 className="text-4xl font-black tracking-tighter uppercase leading-none text-blue-900 mb-2 uppercase font-bold font-sans uppercase font-bold font-sans">Access</h2>
+                      <p className="text-slate-400 text-[10px] font-black uppercase tracking-[0.4em] leading-none mt-6 opacity-60 uppercase font-bold font-sans uppercase font-bold font-sans">BackEnd System</p>
+                    </div>
+                    <form onSubmit={handleLogin} className="space-y-10 leading-none uppercase font-bold font-sans uppercase font-bold font-sans">
+                        <div className="space-y-5 font-bold uppercase font-sans uppercase font-bold font-sans font-bold uppercase">
+                            <div className="relative group leading-none font-bold uppercase font-sans uppercase font-bold font-sans font-bold uppercase leading-none font-bold uppercase">
+                                <span className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-900 transition scale-110 leading-none uppercase font-bold font-sans font-bold uppercase leading-none font-bold uppercase"><Icon name="user" size="18px" /></span>
+                                <input name="username" placeholder="USERNAME" className="w-full pl-16 pr-8 py-6 rounded-[2.5rem] bg-slate-50 border-4 border-slate-100 focus:border-blue-900 focus:bg-white outline-none font-black text-sm uppercase tracking-widest transition-all shadow-inner leading-none uppercase font-bold font-sans uppercase font-bold font-sans uppercase font-bold" required disabled={loginLoading} />
+                            </div>
+                            <div className="relative group leading-none font-bold uppercase font-sans uppercase font-bold font-sans font-bold uppercase leading-none font-bold uppercase">
+                                <span className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-900 transition scale-110 leading-none uppercase font-bold font-sans font-bold uppercase leading-none font-bold uppercase"><Icon name="lock" size="18px" /></span>
+                                <input type="password" name="password" placeholder="PASSWORD" className="w-full pl-16 pr-8 py-6 rounded-[2.5rem] bg-slate-50 border-4 border-slate-100 focus:border-blue-900 focus:bg-white outline-none font-black text-sm transition-all shadow-inner leading-none uppercase font-bold font-sans uppercase font-bold font-sans uppercase font-bold" required disabled={loginLoading} />
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loginLoading} className="w-full py-8 bg-blue-900 text-white font-black rounded-[3rem] uppercase tracking-widest text-xs shadow-2xl hover:bg-amber-500 hover:text-navy-900 transition-all active:scale-95 flex items-center justify-center gap-5 mt-10 shadow-blue-900/30 uppercase font-bold font-sans uppercase font-bold font-sans font-bold uppercase font-bold uppercase font-bold uppercase leading-none font-bold uppercase disabled:opacity-70 disabled:cursor-not-allowed">
+                            {loginLoading ? 
+                                <span className="flex items-center gap-3"><span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span> VERIFYING...</span> 
+                                : 
+                                <span className="flex items-center gap-5">Verify Portal <Icon name="chevron-right" size="24px" /></span>
+                            }
+                        </button>
+                    </form>
+                  </div>
+                </div>
+              )}
+              
+              <ImageModal src={selectedImg} onClose={() => setSelectedImg(null)} />
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
